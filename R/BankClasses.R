@@ -224,11 +224,10 @@ setClass(
 #' the calibrated `BankMarket` legacy-style result object in its inherited
 #' `model` slot.
 #'
-#' For a multi-draw posterior (see [bank_fit()] and
-#' `design/STAN-BANKFIT-MAPPING.md`), `BankFit@model` holds the `BankMarket`
-#' built from the FIRST draw (or the point estimate), and `BankFit@diagnostics$draws`
-#' holds the full list of per-draw `BankMarket` objects plus the draw matrix,
-#' so that [simulate()] can map over all draws.
+#' For posterior input, [bank_fit()] records a shared draw index and the
+#' calibrated baselines or compact parameter storage. The model represents
+#' the first successful calibration or, after simulation, the first certified
+#' full merger. It is NULL when that stage has no successful draw.
 #'
 #' @name BankFit-class
 #' @aliases BankFit-class

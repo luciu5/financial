@@ -31,6 +31,11 @@
 #' `preMerger = FALSE` methods run the price-implied share/margin/liquidity
 #' recomputation and the fixed-point/Broyden equilibrium search.
 #'
+#' Candidates are checked against bank-level marginal profits on both sides.
+#' At a binding rate limit the marginal profit must point out of the feasible
+#' interval. Failed fixed-point candidates trigger bounded root-finding retries.
+#' A numerical failure raises an error when no candidate passes.
+#'
 #' @section Generalization from the legacy 2-bank exposure script:
 #' `simulate_merger_exposure.R` is written for exactly ONE pairwise merger
 #' (`bank_a_id`/`bank_b_id`) and special-cases their 2x2 FOC block. The
@@ -125,44 +130,52 @@ NULL
 #'
 #' @keywords internal
 #' @noRd
-.bank_calc_shares_row <- function(object, r_L_bank, r_D_bank) {
-  rowBank <- match(object@bankRow, object@labels)
-  r_L_row <- r_L_bank[rowBank]
-  r_D_row <- r_D_bank[rowBank]
+.bank_layout <- function(object, preMerger = FALSE) {
+  bank <- match(object@bankRow, object@labels)
+  market <- match(object@marketID, unique(object@marketID))
+  active <- which(object@reoptimizing)
+  owners <- if (preMerger) object@ownerPre else object@ownerPost
+  blocks <- unname(split(active, owners[active]))
+  rows <- lapply(blocks, function(b) {
+    i <- which(bank %in% b)
+    unname(split(i, market[i]))
+  })
+  pairs <- Map(function(b, markets) {
+    i <- unlist(lapply(markets, function(m) rep(m, each = length(m))), use.names = FALSE)
+    j <- unlist(lapply(markets, function(m) rep(m, times = length(m))), use.names = FALSE)
+    cell <- match(bank[j], b) + length(b) * (match(bank[i], b) - 1L)
+    list(i = i, j = j, cell = cell, cells = sort(unique(cell)), n = length(b))
+  }, blocks, rows)
+  list(pairs = pairs, bank = bank, market = market, marketRows = unname(split(seq_along(bank), market)),
+       base = .bank_base_utility(object), blocks = blocks, rows = rows, active = active)
+}
 
-  base <- .bank_base_utility(object)
-  ref <- base$ref
+.bank_sum <- function(x, group) {
+  as.numeric(rowsum(x, group, reorder = TRUE))
+}
 
-  u_diff_L <- base$L + object@alpha_L * (r_L_row - r_L_row[ref])
-  u_diff_D <- base$D + object@alpha_D * (r_D_row - r_D_row[ref])
-
-  exp_u_L <- exp(u_diff_L)
-  exp_u_D <- exp(u_diff_D)
-  sum_L <- stats::ave(exp_u_L, object@marketID, FUN = sum)
-  sum_D <- stats::ave(exp_u_D, object@marketID, FUN = sum)
-  s_cond_L <- exp_u_L / sum_L
-  s_cond_D <- exp_u_D / sum_D
-
-  ## Dynamic outside-share update (rho_out defaults to 1, matching
-  ## simulate_merger_exposure.R's default when the Stan data omits it).
-  rate_eff_L <- object@alpha_L * (r_L_row - object@rBase_L)
-  rate_eff_D <- object@alpha_D * (r_D_row - object@rBase_D)
-  S_L <- pmax(stats::ave(object@sCondBase_L * exp(rate_eff_L), object@marketID, FUN = sum), 1e-12)
-  S_D <- pmax(stats::ave(object@sCondBase_D * exp(rate_eff_D), object@marketID, FUN = sum), 1e-12)
-  delta_iv_L <- pmax(pmin(log(S_L), 20), -20)
-  delta_iv_D <- pmax(pmin(log(S_D), 20), -20)
-
-  q1_L0 <- beta_inside_mean(object@outsideMu_L)
-  q1_D0 <- beta_inside_mean(object@outsideMu_D)
-  D0_L <- q1_L0 / (1 - q1_L0)
-  D0_D <- q1_D0 / (1 - q1_D0)
-  D_L <- D0_L * exp(delta_iv_L)
-  D_D <- D0_D * exp(delta_iv_D)
-  I_L <- D_L / (1 + D_L)
-  I_D <- D_D / (1 + D_D)
-  mu_L <- pmin(pmax(1 - I_L, 1e-9), 1 - 1e-9)
-  mu_D <- pmin(pmax(1 - I_D, 1e-9), 1 - 1e-9)
-
+.bank_calc_shares_row <- function(object, r_L_bank, r_D_bank, layout = .bank_layout(object)) {
+  market <- layout$market
+  base <- layout$base
+  side <- function(rate, alpha, utility, s0, r0, outside) {
+    r <- rate[layout$bank]
+    u <- utility + alpha * (r - r[base$ref])
+    market_max <- function(x) vapply(layout$marketRows, function(i) max(x[i]), numeric(1))
+    z <- exp(u - market_max(u)[market])
+    share <- z / .bank_sum(z, market)[market]
+    log_weight <- log(s0) + alpha * (r - r0)
+    mx <- market_max(log_weight)
+    log_iv <- mx + log(.bank_sum(exp(log_weight - mx[market]), market))
+    log_iv <- pmax(pmin(log_iv, 20), -20)
+    mu <- stats::plogis(stats::qlogis(outside) - log_iv[market])
+    list(share = share, mu = pmin(pmax(mu, 1e-9), 1 - 1e-9))
+  }
+  loan <- side(r_L_bank, object@alpha_L, base$L, object@sCondBase_L, object@rBase_L, object@outsideMu_L)
+  deposit <- side(r_D_bank, object@alpha_D, base$D, object@sCondBase_D, object@rBase_D, object@outsideMu_D)
+  s_cond_L <- loan$share
+  s_cond_D <- deposit$share
+  mu_L <- loan$mu
+  mu_D <- deposit$mu
   list(
     s_cond_L = s_cond_L, s_cond_D = s_cond_D,
     outside_mu_L = mu_L, outside_mu_D = mu_D,
@@ -214,18 +227,14 @@ setMethod(
 
 #' @keywords internal
 #' @noRd
-.bank_quantity_weights <- function(object, shares) {
-  labels <- object@labels
-  rowBank <- match(object@bankRow, labels)
+.bank_quantity_weights <- function(object, shares, rowBank = match(object@bankRow, object@labels)) {
   q_L <- object@marketSize_L * shares$s_cond_L * shares$q1_L
   q_D <- object@marketSize_D * shares$s_cond_D * shares$q1_D
-  Q_L <- as.numeric(tapply(q_L, factor(rowBank, levels = seq_along(labels)), sum))
-  Q_D <- as.numeric(tapply(q_D, factor(rowBank, levels = seq_along(labels)), sum))
-  Q_L[is.na(Q_L)] <- 0
-  Q_D[is.na(Q_D)] <- 0
+  Q_L <- .bank_sum(q_L, rowBank)
+  Q_D <- .bank_sum(q_D, rowBank)
 
-  pi_L <- q_L / pmax(Q_L[rowBank], 1e-12)
-  pi_D <- q_D / pmax(Q_D[rowBank], 1e-12)
+  pi_L <- q_L / ifelse(Q_L[rowBank] > 0, Q_L[rowBank], 1)
+  pi_D <- q_D / ifelse(Q_D[rowBank] > 0, Q_D[rowBank], 1)
 
   list(Q_L = Q_L, Q_D = Q_D, pi_L = pi_L, pi_D = pi_D, rowBank = rowBank)
 }
@@ -238,39 +247,14 @@ setMethod(
 
 #' @keywords internal
 #' @noRd
-.bank_deriv_matrices <- function(object, shares, K, bankToIdx) {
-  deriv_L <- matrix(0, K, K)
-  deriv_D <- matrix(0, K, K)
-  rowBank <- match(object@bankRow, object@labels)
-  idx <- bankToIdx[rowBank]
-
-  for (m in unique(object@marketID)) {
-    rows <- which(object@marketID == m)
-    rows <- rows[idx[rows] > 0]
-    if (length(rows) == 0) next
-
-    own_L <- object@alpha_L[rows] * object@marketSize_L[rows] *
-      (shares$s_cond_L[rows] * shares$q1_L[rows] - shares$s_cond_L[rows]^2 * shares$q2_L[rows])
-    own_D <- object@alpha_D[rows] * object@marketSize_D[rows] *
-      (shares$s_cond_D[rows] * shares$q1_D[rows] - shares$s_cond_D[rows]^2 * shares$q2_D[rows])
-
-    for (a in seq_along(rows)) {
-      i <- idx[rows[a]]
-      deriv_L[i, i] <- deriv_L[i, i] + own_L[a]
-      deriv_D[i, i] <- deriv_D[i, i] + own_D[a]
-      for (b in seq_along(rows)) {
-        if (a == b) next
-        j <- idx[rows[b]]
-        cross_L <- -object@alpha_L[rows[a]] * object@marketSize_L[rows[a]] *
-          shares$s_cond_L[rows[a]] * shares$s_cond_L[rows[b]] * shares$q2_L[rows[a]]
-        cross_D <- -object@alpha_D[rows[a]] * object@marketSize_D[rows[a]] *
-          shares$s_cond_D[rows[a]] * shares$s_cond_D[rows[b]] * shares$q2_D[rows[a]]
-        deriv_L[i, j] <- deriv_L[i, j] + cross_L
-        deriv_D[i, j] <- deriv_D[i, j] + cross_D
-      }
-    }
-  }
-  list(L = deriv_L, D = deriv_D)
+.bank_owner_derivative <- function(coef, share, q1, q2, pairs) {
+  # Column-major indices below already represent the TRANSPOSED derivative.
+  v <- -coef[pairs$i] * share[pairs$i] * q2[pairs$i] * share[pairs$j]
+  own <- pairs$i == pairs$j
+  v[own] <- v[own] + coef[pairs$i[own]] * share[pairs$i[own]] * q1[pairs$i[own]]
+  flat <- numeric(pairs$n^2)
+  flat[pairs$cells] <- .bank_sum(v, pairs$cell)
+  matrix(flat, pairs$n, pairs$n)
 }
 
 #' Solve a (possibly block-diagonal) Nash-in-rates FOC system for markups
@@ -314,19 +298,36 @@ setMethod(
   for (id in unique(blockId)) {
     block <- which(blockId == id)
     if (length(block) == 1L) {
-      out[block] <- if (foc[block, block] != 0) sign * Q[block] / foc[block, block] else 0
+      if (!is.finite(foc[block, block]) || foc[block, block] == 0)
+        stop("Singular ownership block in the bank margin equations.")
+      out[block] <- sign * Q[block] / foc[block, block]
       next
     }
     sol <- try(as.numeric(solve(foc[block, block, drop = FALSE], Q[block])), silent = TRUE)
-    if (inherits(sol, "try-error")) {
-      out[block] <- vapply(block, function(b) {
-        if (foc[b, b] != 0) sign * Q[b] / foc[b, b] else 0
-      }, numeric(1))
-    } else {
-      out[block] <- sign * sol
-    }
+    if (inherits(sol, "try-error") || any(!is.finite(sol)))
+      stop("Singular ownership block in the bank margin equations.")
+    out[block] <- sign * sol
   }
   out
+}
+
+.bank_margins <- function(object, shares, layout) {
+  weights <- .bank_quantity_weights(object, shares, layout$bank)
+  solve_side <- function(coef, share, q1, q2, Q, sign) {
+    matrices <- lapply(layout$pairs, function(p) .bank_owner_derivative(coef, share, q1, q2, p))
+    margin <- numeric(length(object@labels))
+    for (k in seq_along(matrices)) {
+      b <- layout$blocks[[k]]
+      margin[b] <- .bank_solve_markup_block(matrices[[k]], Q[b], sign, rep.int(1L, length(b)))
+    }
+    list(margin = margin, matrices = matrices)
+  }
+  L <- solve_side(object@alpha_L * object@marketSize_L, shares$s_cond_L,
+    shares$q1_L, shares$q2_L, weights$Q_L, -1)
+  D <- solve_side(object@alpha_D * object@marketSize_D, shares$s_cond_D,
+    shares$q1_D, shares$q2_D, weights$Q_D, 1)
+  list(markup_L = L$margin, markdown_D = D$margin, Q_L = weights$Q_L, Q_D = weights$Q_D,
+       shares = shares, weights = weights, F_L = L$matrices, F_D = D$matrices)
 }
 
 #' @rdname BankMarket-methods
@@ -335,38 +336,9 @@ setMethod(
   f = "calcMargins",
   signature = "BankMarket",
   definition = function(object, preMerger = TRUE, ...) {
-    shares <- calcShares(object, preMerger = preMerger)
-    weights <- .bank_quantity_weights(object, shares)
-
-    reopt <- which(object@reoptimizing)
-    K <- length(reopt)
-    bankToIdx <- integer(length(object@labels))
-    bankToIdx[reopt] <- seq_along(reopt)
-
-    ownerFull <- ownerToMatrix(object, preMerger = preMerger)
-    ownerBlock <- ownerFull[reopt, reopt, drop = FALSE]
-
-    ## Block id = the reoptimizing bank's owner label (common ownership is an
-    ## equivalence relation -> the TRUE block partition; see the correctness
-    ## note on .bank_solve_markup_block()). Do NOT infer blocks from focL/focD's
-    ## zero pattern -- that undercounts chain-connected 3+-bank groups.
-    ownerLabels <- if (preMerger) object@ownerPre else object@ownerPost
-    blockId <- ownerLabels[reopt]
-
-    derivs <- .bank_deriv_matrices(object, shares, K, bankToIdx)
-    focL <- ownerBlock * t(derivs$L)
-    focD <- ownerBlock * t(derivs$D)
-
-    markup_L <- numeric(length(object@labels))
-    markdown_D <- numeric(length(object@labels))
-    markup_L[reopt] <- .bank_solve_markup_block(focL, weights$Q_L[reopt], sign = -1, blockId = blockId)
-    markdown_D[reopt] <- .bank_solve_markup_block(focD, weights$Q_D[reopt], sign = 1, blockId = blockId)
-
-    list(
-      markup_L = markup_L, markdown_D = markdown_D,
-      Q_L = weights$Q_L, Q_D = weights$Q_D,
-      shares = shares, weights = weights
-    )
+    layout <- .bank_layout(object, preMerger)
+    margins <- .bank_margins(object, calcShares(object, preMerger), layout)
+    margins[c("markup_L", "markdown_D", "Q_L", "Q_D", "shares", "weights")]
   }
 )
 
@@ -443,29 +415,32 @@ setMethod(
 
 #' @keywords internal
 #' @noRd
-.bank_group_liquidity <- function(object, shares, weights, dynamicLiquidity, psiRule) {
+.bank_pool_groups <- function(object, rowBank, psiRule) {
+  owners <- object@ownerPost
+  changed <- which(owners %in% owners[owners != object@ownerPre])
+  lapply(split(changed, owners[changed]), function(g) {
+    psi <- if (length(g) == 1L) object@psi[g] else switch(psiRule,
+      acquirer = object@psi[g[1]], target = object@psi[g[length(g)]],
+      min = min(object@psi[g]), asset_weighted = .bank_asset_weighted_psi(object, g),
+      stop("Invalid psiRule: ", psiRule))
+    list(banks = g, rows = which(rowBank %in% g), psi = psi)
+  })
+}
+
+.bank_group_liquidity <- function(object, shares, weights, dynamicLiquidity, psiRule, groups = NULL) {
   lambda_L <- object@baseLambda_L
   lambda_D <- object@baseLambda_D
   sigma_W <- object@baseSigma_W
+  penalty <- rep(NA_real_, length(sigma_W))
 
   if (!dynamicLiquidity) {
-    return(list(lambda_L = lambda_L, lambda_D = lambda_D, sigma_W = sigma_W))
+    return(list(lambda_L = lambda_L, lambda_D = lambda_D, sigma_W = sigma_W, penalty = penalty))
   }
 
-  ownerPost <- object@ownerPost
-  ownerPre <- object@ownerPre
-  ## Only banks whose owner actually changed (the merging parties) are
-  ## pooled and recomputed; every other bank keeps its frozen baseline --
-  ## matches legacy: only bank_a_id/bank_b_id's group is ever recomputed.
-  mergedBankIdx <- which(ownerPost %in% ownerPost[ownerPre != ownerPost])
-  if (length(mergedBankIdx) == 0) {
-    return(list(lambda_L = lambda_L, lambda_D = lambda_D, sigma_W = sigma_W))
-  }
-
-  rowBank <- weights$rowBank
-  groups <- split(mergedBankIdx, ownerPost[mergedBankIdx])
-  for (g in groups) {
-    rows <- which(rowBank %in% g)
+  if (is.null(groups)) groups <- .bank_pool_groups(object, weights$rowBank, psiRule)
+  for (group in groups) {
+    g <- group$banks
+    rows <- group$rows
     ## Reproduces simulate_merger_exposure.R's `liquidity_pressure_ab`:
     ##   calibrated_pressure[a] + calibrated_pressure[b]
     ##   + (expected_L_ab_at_current_rates - mean_L[a] - mean_L[b])
@@ -483,24 +458,15 @@ setMethod(
       phi_out_L = object@phiOut_L[rows], phi_out_D = object@phiOut_D[rows],
       equity = sum(object@equity[g]), liquid_assets = sum(object@liquidAssets[g]),
       liquidity_pressure = liquidity_pressure_g,
-      psi = if (length(g) == 1L) {
-        object@psi[g]
-      } else {
-        switch(psiRule,
-          acquirer = object@psi[g[1]],
-          target = object@psi[g[length(g)]],
-          min = min(object@psi[g]),
-          asset_weighted = .bank_asset_weighted_psi(object, g),
-          stop("Invalid psiRule: ", psiRule)
-        )
-      },
+      psi = group$psi,
       market_id = object@marketID[rows]
     )
     lambda_L[g] <- liq$lambda_liq_L
     lambda_D[g] <- liq$lambda_liq_D
+    penalty[g] <- liq$expected_liq_penalty
     sigma_W[g] <- liq$sigma_W
   }
-  list(lambda_L = lambda_L, lambda_D = lambda_D, sigma_W = sigma_W)
+  list(lambda_L = lambda_L, lambda_D = lambda_D, sigma_W = sigma_W, penalty = penalty)
 }
 
 #' @rdname BankMarket-methods
@@ -509,40 +475,40 @@ setMethod(
   f = "calcMC",
   signature = "BankMarket",
   definition = function(object, preMerger = TRUE, dynamicLiquidity = FALSE, ...) {
-    margins <- calcMargins(object, preMerger = preMerger)
-
-    if (preMerger) {
-      lambda_L <- object@baseLambda_L
-      lambda_D <- object@baseLambda_D
-      sigma_W <- object@baseSigma_W
-    } else {
-      liq <- .bank_group_liquidity(object, margins$shares, margins$weights,
-        dynamicLiquidity = dynamicLiquidity, psiRule = object@psiRule)
-      lambda_L <- liq$lambda_L
-      lambda_D <- liq$lambda_D
-      sigma_W <- liq$sigma_W
-    }
-
-    rowBank <- margins$weights$rowBank
-    nBanks <- length(object@labels)
-    lev <- factor(rowBank, levels = seq_len(nBanks))
-    cost_L <- as.numeric(tapply(margins$weights$pi_L * object@costRaw_L, lev, sum))
-    cost_D <- as.numeric(tapply(margins$weights$pi_D * object@costRaw_D, lev, sum))
-    r_f_L <- as.numeric(tapply(margins$weights$pi_L * object@riskFreeRate, lev, sum))
-    r_f_D <- as.numeric(tapply(margins$weights$pi_D * object@riskFreeRate, lev, sum))
-    cost_L[is.na(cost_L)] <- 0
-    cost_D[is.na(cost_D)] <- 0
-    r_f_L[is.na(r_f_L)] <- 0
-    r_f_D[is.na(r_f_D)] <- 0
-
-    list(
-      mc_L = r_f_L + cost_L + lambda_L, mc_D = r_f_D + cost_D - lambda_D,
-      lambda_L = lambda_L, lambda_D = lambda_D, sigma_W = sigma_W,
-      cost_L = cost_L, cost_D = cost_D, r_f_L = r_f_L, r_f_D = r_f_D,
-      markup_L = margins$markup_L, markdown_D = margins$markdown_D
-    )
+    result <- .bank_mc(object, calcMargins(object, preMerger), preMerger, dynamicLiquidity)
+    result$penalty <- NULL
+    result
   }
 )
+
+.bank_mc <- function(object, margins, preMerger, dynamicLiquidity, groups = NULL) {
+
+  if (preMerger) {
+    lambda_L <- object@baseLambda_L
+    lambda_D <- object@baseLambda_D
+    sigma_W <- object@baseSigma_W
+    penalty <- rep(NA_real_, length(sigma_W))
+  } else {
+    liq <- .bank_group_liquidity(object, margins$shares, margins$weights,
+      dynamicLiquidity = dynamicLiquidity, psiRule = object@psiRule, groups = groups)
+    lambda_L <- liq$lambda_L
+    lambda_D <- liq$lambda_D
+    penalty <- liq$penalty
+    sigma_W <- liq$sigma_W
+  }
+
+  rowBank <- margins$weights$rowBank
+  cost_L <- .bank_sum(margins$weights$pi_L * object@costRaw_L, rowBank)
+  cost_D <- .bank_sum(margins$weights$pi_D * object@costRaw_D, rowBank)
+  r_f_L <- .bank_sum(margins$weights$pi_L * object@riskFreeRate, rowBank)
+  r_f_D <- .bank_sum(margins$weights$pi_D * object@riskFreeRate, rowBank)
+  list(
+    mc_L = r_f_L + cost_L + lambda_L, mc_D = r_f_D + cost_D - lambda_D,
+    lambda_L = lambda_L, lambda_D = lambda_D, sigma_W = sigma_W,
+    penalty = penalty, cost_L = cost_L, cost_D = cost_D, r_f_L = r_f_L, r_f_D = r_f_D,
+    markup_L = margins$markup_L, markdown_D = margins$markdown_D
+  )
+}
 
 ## ---------------------------------------------------------------------
 ## calcPrices(): damped fixed-point solver + nleqslv Broyden fallback.
@@ -551,98 +517,150 @@ setMethod(
 ## solved (see the "Key structural fact preserved" roxygen note above).
 ## ---------------------------------------------------------------------
 
+.bank_equilibrium <- function(object, dynamicLiquidity, start = object@pricePre,
+                              layout = .bank_layout(object)) {
+  n <- length(object@labels)
+  L <- seq_len(n)
+  D <- n + L
+  a <- layout$active
+  active <- c(a, n + a)
+  caps <- c(object@loanRateUpper, object@depositRateUpper)
+  if (length(object@loanRateUpper) != 1L || length(object@depositRateUpper) != 1L ||
+      any(!is.finite(caps) | caps <= 0) || anyNA(object@reoptimizing))
+    stop("Bank rate caps must be positive finite scalars and reoptimizing flags must be known.")
+  upper <- rep(caps, each = n)
+  ctrl <- object@control.equ
+  tol <- ctrl$tol %||% 1e-6
+  limit <- ctrl$max_iter %||% 250L
+  damping <- ctrl$damping %||% .5
+  if (!is.finite(tol) || tol <= 0 || !is.finite(limit) || limit < 1 ||
+      !is.finite(damping) || damping <= 0 || damping > 1) stop("Invalid bank solver controls.")
+  labels <- c(paste0(object@labels, ":L"), paste0(object@labels, ":D"))
+  groups <- if (dynamicLiquidity) .bank_pool_groups(object, layout$bank, object@psiRule)
+  evaluations <- 0L
+  evaluate <- function(r) {
+    evaluations <<- evaluations + 1L
+    shares <- .bank_calc_shares_row(object, r[L], r[D], layout)
+    margins <- .bank_margins(object, shares, layout)
+    mc <- .bank_mc(object, margins, FALSE, dynamicLiquidity, groups)
+    base_L <- mc$mc_L + object@omega_L
+    base_D <- mc$mc_D + object@omega_D
+    target <- c(base_L + margins$markup_L, base_D - margins$markdown_D)
+    gradient <- slope <- numeric(2L * n)
+    # Marginal profits in quantity units, evaluated at the actual candidate.
+    for (k in seq_along(layout$blocks)) {
+      b <- layout$blocks[[k]]
+      slope[b] <- abs(diag(margins$F_L[[k]]))
+      slope[n + b] <- abs(diag(margins$F_D[[k]]))
+      gradient[b] <- margins$F_L[[k]] %*% (r[b] - base_L[b]) + margins$Q_L[b]
+      gradient[n + b] <- margins$F_D[[k]] %*% (base_D[b] - r[n + b]) - margins$Q_D[b]
+    }
+    quantity <- c(margins$Q_L, margins$Q_D)[active]
+    if (any(!is.finite(quantity) | quantity <= 0))
+      stop("Cannot certify a reoptimizing bank with zero or nonfinite quantity.")
+    score <- numeric(2L * n)
+    score[active] <- gradient[active] / quantity
+    violation <- score
+    lower_bound <- r <= 0
+    upper_bound <- r >= upper
+    violation[lower_bound] <- pmax(score[lower_bound], 0)
+    violation[upper_bound] <- pmin(score[upper_bound], 0)
+    feasible <- all(is.finite(r)) && all(r[active] >= 0 & r[active] <= upper[active])
+    list(residual = if (feasible) max(c(0, abs(violation[active]))) else Inf, score = score,
+         rate_step = gradient[active] / slope[active],
+         target = pmax(0, pmin(upper, target)), mc = mc, shares = shares)
+  }
+  finish <- function(r, state, method, iterations) {
+    list(rates = stats::setNames(r, labels), mc = state$mc, shares = state$shares,
+         diagnostic = list(method = method, iterations = iterations, evaluations = evaluations,
+           residual = state$residual, lower = labels[active[r[active] == 0]],
+           upper = labels[active[r[active] == upper[active]]]))
+  }
+  r <- as.numeric(start)
+  r[active] <- pmax(0, pmin(upper[active], r[active]))
+  snap <- function(r) {
+    lo <- active[r[active] <= min(tol, 1e-9)]
+    hi <- active[upper[active] - r[active] <= min(tol, 1e-9)]
+    r[lo] <- 0
+    r[hi] <- upper[hi]
+    r
+  }
+  best <- Inf
+  best_rates <- r
+  for (iter in seq_len(limit)) {
+    state <- evaluate(r)
+    if (is.finite(state$residual) && state$residual < best) {
+      best <- state$residual
+      best_rates <- r
+    }
+    if (is.finite(state$residual) && state$residual <= tol)
+      return(finish(r, state, "fixed_point", iter))
+    step <- state$target[active] - r[active]
+    if (any(!is.finite(step)) || max(abs(step)) < tol * .01) break
+    r[active] <- r[active] + damping * step
+    r <- snap(r)
+  }
+  # First fix likely binding rates at their exact limits and solve the free
+  # marginal-profit equations. The projected system below can release a bound
+  # or discover a new one if that initial active set was incorrect.
+  bounded <- function(x) pmax(0, pmin(upper[active], x))
+  terminal <- r
+  r <- best_rates
+  state <- evaluate(r)
+  total_iterations <- iter
+  for (method in c("active_set", "projected_broyden", "projected_newton", "terminal_active_set", "profit_broyden")) {
+    candidate <- if (method %in% c("terminal_active_set", "profit_broyden")) terminal else r
+    free <- active
+    active_set <- method %in% c("active_set", "terminal_active_set")
+    if (active_set) {
+      state <- evaluate(candidate)
+      lo <- active[state$target[active] == 0 & state$score[active] <= 0]
+      hi <- active[state$target[active] == upper[active] & state$score[active] >= 0]
+      candidate[lo] <- 0
+      candidate[hi] <- upper[hi]
+      free <- setdiff(active, c(lo, hi))
+    }
+    residual <- function(x) {
+      trial <- candidate
+      trial[free] <- x
+      if (active_set) return(evaluate(trial)$score[free])
+      trial[active] <- bounded(x)
+      tested <- evaluate(trial)
+      step <- if (method == "profit_broyden") tested$score[active] else tested$rate_step
+      x - bounded(trial[active] + step)
+    }
+    iterations <- 0L
+    if (length(free)) {
+      root <- tryCatch(nleqslv::nleqslv(candidate[free], residual,
+        method = if (method == "projected_newton") "Newton" else "Broyden",
+        control = list(maxit = limit, ftol = tol * .1, xtol = tol * .1)),
+        error = function(e) NULL)
+      if (is.null(root) || any(!is.finite(root$x))) next
+      candidate[free] <- root$x
+      iterations <- root$iter
+    }
+    total_iterations <- total_iterations + iterations
+    candidate[active] <- bounded(candidate[active])
+    candidate <- snap(candidate)
+    state <- evaluate(candidate)
+    if (is.finite(state$residual) && state$residual <= tol)
+      return(finish(candidate, state, method, total_iterations))
+    if (is.finite(state$residual) && state$residual < best) {
+      best <- state$residual
+      r <- candidate
+    }
+  }
+  msg <- sprintf("Bank equilibrium failed the bounded Nash conditions (residual %.4g, tolerance %.4g).",
+    best, tol)
+  stop(structure(list(message = msg, call = NULL, residual = best,
+    method = method, iterations = total_iterations, evaluations = evaluations),
+    class = c("bank_equilibrium_error", "error", "condition")))
+}
+
 #' @rdname BankMarket-methods
 #' @export
-setMethod(
-  f = "calcPrices",
-  signature = "BankMarket",
-  definition = function(object, preMerger = TRUE, dynamicLiquidity = FALSE, ...) {
-    if (preMerger) {
-      return(object@pricePre)
-    }
-
-    nBanks <- length(object@labels)
-    reopt <- which(object@reoptimizing)
-    loanUpper <- object@loanRateUpper
-    depUpper <- object@depositRateUpper
-    ctrl <- object@control.equ
-    damping <- ctrl$damping %||% 0.5
-    tol <- ctrl$tol %||% 1e-6
-    maxIter <- ctrl$max_iter %||% 250
-
-    implied_once <- function(r_L_bank, r_D_bank) {
-      obj2 <- object
-      obj2@pricePost <- c(r_L_bank, r_D_bank)
-
-      margins <- calcMargins(obj2, preMerger = FALSE)
-      mc <- calcMC(obj2, preMerger = FALSE, dynamicLiquidity = dynamicLiquidity)
-
-      r_L_new <- r_L_bank
-      r_D_new <- r_D_bank
-      r_L_new[reopt] <- mc$r_f_L[reopt] + margins$markup_L[reopt] + mc$cost_L[reopt] +
-        mc$lambda_L[reopt] + object@omega_L[reopt]
-      r_D_new[reopt] <- mc$r_f_D[reopt] - margins$markdown_D[reopt] + mc$cost_D[reopt] -
-        mc$lambda_D[reopt] + object@omega_D[reopt]
-      r_L_new[reopt] <- pmax(pmin(r_L_new[reopt], loanUpper), 0)
-      r_D_new[reopt] <- pmax(pmin(r_D_new[reopt], depUpper), 0)
-      list(r_L = r_L_new, r_D = r_D_new)
-    }
-
-    nBanksTot <- length(object@labels)
-    r_L_curr <- object@pricePre[seq_len(nBanksTot)]
-    r_D_curr <- object@pricePre[nBanksTot + seq_len(nBanksTot)]
-
-    converged <- FALSE
-    for (iter in seq_len(maxIter)) {
-      implied <- implied_once(r_L_curr, r_D_curr)
-      diff <- max(abs(r_L_curr[reopt] - implied$r_L[reopt])) +
-        max(abs(r_D_curr[reopt] - implied$r_D[reopt]))
-      if (is.na(diff)) break
-      r_L_curr[reopt] <- (1 - damping) * r_L_curr[reopt] + damping * implied$r_L[reopt]
-      r_D_curr[reopt] <- (1 - damping) * r_D_curr[reopt] + damping * implied$r_D[reopt]
-      r_L_curr[reopt] <- pmax(pmin(r_L_curr[reopt], loanUpper), 0)
-      r_D_curr[reopt] <- pmax(pmin(r_D_curr[reopt], depUpper), 0)
-      if (diff < tol) {
-        converged <- TRUE
-        break
-      }
-    }
-
-    if (!converged) {
-      K <- length(reopt)
-      logit_L <- stats::qlogis(pmax(pmin(r_L_curr[reopt] / loanUpper, 0.9999), 0.0001))
-      logit_D <- stats::qlogis(pmax(pmin(r_D_curr[reopt] / depUpper, 0.9999), 0.0001))
-      x0 <- c(logit_L, logit_D)
-
-      residual_fn <- function(x) {
-        x_L <- x[1:K]
-        x_D <- x[(K + 1):(2 * K)]
-        r_L_active <- loanUpper * stats::plogis(x_L)
-        r_D_active <- depUpper * stats::plogis(x_D)
-        r_L_full <- r_L_curr
-        r_D_full <- r_D_curr
-        r_L_full[reopt] <- r_L_active
-        r_D_full[reopt] <- r_D_active
-        implied <- implied_once(r_L_full, r_D_full)
-        c(10000 * (implied$r_L[reopt] - r_L_active), 10000 * (implied$r_D[reopt] - r_D_active))
-      }
-
-      res <- nleqslv::nleqslv(x0, residual_fn,
-        control = list(xtol = tol, ftol = tol, maxit = maxIter), method = "Broyden"
-      )
-      if (res$termcd <= 2) {
-        final_x_L <- res$x[1:K]
-        final_x_D <- res$x[(K + 1):(2 * K)]
-        r_L_curr[reopt] <- loanUpper * stats::plogis(final_x_L)
-        r_D_curr[reopt] <- depUpper * stats::plogis(final_x_D)
-      } else {
-        warning("BankMarket calcPrices(): neither the damped fixed-point solver ",
-          "nor the nleqslv Broyden fallback converged (nleqslv termcd = ", res$termcd, ").")
-      }
-    }
-
-    price <- c(r_L_curr, r_D_curr)
-    names(price) <- c(paste0(object@labels, ":L"), paste0(object@labels, ":D"))
-    price
-  }
-)
+setMethod("calcPrices", "BankMarket", function(object, preMerger = TRUE,
+                                              dynamicLiquidity = FALSE, ...) {
+  if (preMerger) return(object@pricePre)
+  .bank_equilibrium(object, dynamicLiquidity)$rates
+})

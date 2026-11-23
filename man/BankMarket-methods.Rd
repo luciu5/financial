@@ -25,7 +25,7 @@
 \item{preMerger}{When \code{TRUE}, return the OBSERVED baseline (data, not
 solved). When \code{FALSE}, return the counterfactual/post-merger regime
 (\code{ownerPost}); requires \code{object@pricePost} to have been solved (via
-\code{\link[=calcPrices]{calcPrices()}}) for \code{calcShares()}/\code{calcMargins()}/\code{calcMC()}.}
+\code{\link[antitrust:calcPrices]{calcPrices()}}) for \code{calcShares()}/\code{calcMargins()}/\code{calcMC()}.}
 
 \item{...}{Additional arguments (currently unused; retained for generic
 compatibility).}
@@ -72,6 +72,11 @@ price-implied recomputation; \code{calcPrices(preMerger = TRUE)} simply
 returns \code{object@pricePre} (already-observed data, not solved). Only the
 \code{preMerger = FALSE} methods run the price-implied share/margin/liquidity
 recomputation and the fixed-point/Broyden equilibrium search.
+
+Candidates are checked against bank-level marginal profits on both sides.
+At a binding rate limit the marginal profit must point out of the feasible
+interval. Failed fixed-point candidates trigger bounded root-finding retries.
+A numerical failure raises an error when no candidate passes.
 }
 
 \section{Generalization from the legacy 2-bank exposure script}{

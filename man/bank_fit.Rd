@@ -4,7 +4,7 @@
 \alias{bank_fit}
 \title{Construct a bank fit from point estimates or posterior draws}
 \usage{
-bank_fit(parameters, data)
+bank_fit(parameters, data, draw_ids = NULL, storage = c("cached", "compact"))
 }
 \arguments{
 \item{parameters}{A named numeric vector (point estimate), or a matrix or
@@ -56,11 +56,19 @@ typically override \code{ownerPost} in \code{\link[=simulate]{simulate()}} inste
 \item{\code{loanRateUpper}, \code{depositRateUpper}, \code{psiRule},
 \code{control.equ}}{Optional solver controls.}
 }}
+
+\item{draw_ids}{Optional unique row positions in the supplied draws, in
+the desired order. The default uses all rows.}
+
+\item{storage}{\code{"cached"} calibrates and retains each baseline for repeated
+scenarios. \code{"compact"} retains the required numeric draws, shared inputs
+and one representative baseline. Other rows are calibrated on demand.}
 }
 \value{
-A \code{BankFit} object. \verb{@model} holds the \code{BankMarket} built from the
-FIRST draw (or the point estimate); \verb{@diagnostics$draws} holds every
-draw's \code{BankMarket} (length 1 for a point estimate/single draw).
+A \code{BankFit} whose model is the first successful calibration.
+Diagnostics retain source draw IDs, calibration status and errors. If all
+calibration draws fail, a multi-draw fit has a NULL model. A failed
+single draw raises an error.
 }
 \description{
 Two-argument constructor per \code{design/STAN-BANKFIT-MAPPING.md}:

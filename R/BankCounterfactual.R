@@ -13,8 +13,10 @@
 #'
 #' For one supplied draw, each quantity is a list with `value` and `n_draws`.
 #' Multiple draws give mean/sd/q05/q50/q95/n_draws and difference-sign summaries.
-#' `@model` and `@model@pricePost` contain the first draw's solution, not a
-#' posterior mean. Use aggregated diagnostics for multi-draw reporting.
+#' `counts` and `failures` report coverage by stage and source draw. A
+#' partial summary uses the draws that completed its stage. Paired offsets
+#' require both scenarios. The representative model comes from the first
+#' certified full scenario, or is NULL if every full scenario failed.
 #'
 #' Read `vignette("bank-liquidity-merger", package = "financial")` when available,
 #' or follow the source-guide link in the repository README.
@@ -166,7 +168,7 @@ NULL
   ## Pre-merger markups/markdowns at baseline shares (calcMargins(preMerger=TRUE)
   ## does not depend on pricePre being set -- see BankEquilibrium.R).
   marginsPre <- calcMargins(prelim, preMerger = TRUE)
-  mcPre0 <- calcMC(prelim, preMerger = TRUE) # cost_L/cost_D/r_f_L/r_f_D only; lambda still 0
+  mcPre0 <- .bank_mc(prelim, marginsPre, TRUE, FALSE) # cost_L/cost_D/r_f_L/r_f_D only; lambda still 0
 
   ## Raw (uncalibrated) baseline liquidity per bank, using caller-supplied
   ## liquidity_pressure if given, else calc_portfolio_liquidity()'s own
@@ -222,6 +224,10 @@ NULL
     omega_D[b] <- r_D_bank_pre[b] - mcPre0$r_f_D[b] + marginsPre$markdown_D[b] - mcPre0$cost_D[b] + baseLambda_D[b]
   }
 
+  if (any(!is.finite(c(r_L_bank_pre, r_D_bank_pre, omega_L, omega_D, baseSigma_W,
+                       baseLambda_L, baseLambda_D, baseMean_L, baseMean_D))))
+    stop("Calibration produced nonfinite baseline rates or liquidity quantities.")
+  attr(prelim, "bank_base_penalty") <- vapply(preLiq, function(x) x$expected_liq_penalty, numeric(1))
   prelim@omega_L <- omega_L
   prelim@omega_D <- omega_D
   prelim@liquidityPressure <- liquidityPressureBank
@@ -301,9 +307,15 @@ NULL
 #'     \item{`loanRateUpper`, `depositRateUpper`, `psiRule`,
 #'       `control.equ`}{Optional solver controls.}
 #'   }
-#' @return A `BankFit` object. `@model` holds the `BankMarket` built from the
-#'   FIRST draw (or the point estimate); `@diagnostics$draws` holds every
-#'   draw's `BankMarket` (length 1 for a point estimate/single draw).
+#' @param draw_ids Optional unique row positions in the supplied draws, in
+#'   the desired order. The default uses all rows.
+#' @param storage `"cached"` calibrates and retains each baseline for repeated
+#'   scenarios. `"compact"` retains the required numeric draws, shared inputs
+#'   and one representative baseline. Other rows are calibrated on demand.
+#' @return A `BankFit` whose model is the first successful calibration.
+#'   Diagnostics retain source draw IDs, calibration status and errors. If all
+#'   calibration draws fail, a multi-draw fit has a NULL model. A failed
+#'   single draw raises an error.
 #' @examples
 #' bank_id <- rep(c("A", "B", "C"), each = 2)
 #' data <- list(
@@ -335,28 +347,54 @@ NULL
 #'   for a point-estimate task and interpretation; the repository README links
 #'   source guides when rendered articles are not installed.
 #' @export
-bank_fit <- function(parameters, data) {
-  draws_mat <- normalize_bank_draws(parameters)
-  nDraws <- nrow(draws_mat)
-
-  models <- vector("list", nDraws)
-  for (i in seq_len(nDraws)) {
-    models[[i]] <- .bank_market_from_draw(bank_draw_row(draws_mat, i), data)
+bank_fit <- function(parameters, data, draw_ids = NULL, storage = c("cached", "compact")) {
+  storage <- match.arg(storage)
+  input <- normalize_bank_draws(parameters, data, draw_ids)
+  n <- nrow(input$values)
+  models <- vector("list", n)
+  errors <- rep(NA_character_, n)
+  first <- NA_integer_
+  for (i in seq_len(n)) {
+    model <- tryCatch(.bank_market_from_draw(bank_draw_row(input$values, i), data),
+                      error = identity)
+    if (inherits(model, "error")) {
+      errors[i] <- conditionMessage(model)
+      if (n == 1L) stop(model)
+      next
+    }
+    models[[i]] <- model
+    if (is.na(first)) first <- i
+    if (storage == "compact") break
   }
-
+  representative <- if (!is.na(first)) models[[first]]
+  calibration <- ifelse(is.na(errors), "calibrated", "failed")
+  if (storage == "compact" && !is.na(first)) calibration[seq_len(n) > first] <- "pending"
+  status <- if (all(calibration == "failed")) "failed" else if (any(calibration == "pending")) "pending" else if (any(calibration == "failed")) "partial" else "completed"
+  if (any(!is.na(errors)))
+    warning(sum(!is.na(errors)), " bank calibration draw(s) failed. See diagnostics$calibration_failures.", call. = FALSE)
   new("BankFit",
     spec = list(family = "bank", conduct = "nash-in-rates", liquidity = "beta-shortfall"),
-    model = models[[1]],
-    parameters = list(n_draws = nDraws, draw_names = colnames(draws_mat)),
-    observed = list(
-      bank_id = data$bank_id, market_id = data$market_id,
-      labels = models[[1]]@labels
-    ),
-    diagnostics = list(
-      status = "completed", model_class = "BankMarket",
-      n_draws = nDraws, draws = models
-    )
+    model = representative,
+    parameters = list(n_draws = n, draw_names = colnames(input$values)),
+    observed = list(bank_id = data$bank_id, market_id = data$market_id,
+      labels = sort(unique(as.character(data$bank_id)))),
+    diagnostics = list(status = status, model_class = "BankMarket", n_draws = n,
+      draw_info = input$info, storage = storage, calibration_status = calibration, calibration_failures = errors,
+      representative_draw = if (!is.na(first)) input$info$row[first] else NA_integer_,
+      draws = if (storage == "cached") models,
+      compact = if (storage == "compact")
+        list(values = input$values, data = data, first = first, baseline = representative))
   )
+}
+
+.bank_baseline <- function(fit, i) {
+  diag <- fit@diagnostics
+  if (!is.null(diag$calibration_failures) && !is.na(diag$calibration_failures[i]))
+    stop(diag$calibration_failures[[i]], call. = FALSE)
+  if (is.null(diag$compact)) return(diag$draws[[i]])
+  compact <- diag$compact
+  if (identical(i, compact$first)) return(compact$baseline)
+  .bank_market_from_draw(bank_draw_row(compact$values, i), compact$data)
 }
 
 ## ---------------------------------------------------------------------
@@ -381,97 +419,66 @@ bank_fit <- function(parameters, data) {
 #'
 #' @keywords internal
 #' @noRd
-.bank_simulate_one_draw <- function(model, ownerPost, dynamicLiquidity_compare = TRUE) {
-  labels <- model@labels
-  if (!is.null(ownerPost)) {
-    model@ownerPost <- .bank_align(ownerPost, labels, "ownerPost")
-  }
-
-  compSol <- model
-  compSol@pricePost <- calcPrices(compSol, preMerger = FALSE, dynamicLiquidity = FALSE)
-  compMc <- calcMC(compSol, preMerger = FALSE, dynamicLiquidity = FALSE)
-
-  fullSol <- model
-  fullSol@pricePost <- calcPrices(fullSol, preMerger = FALSE, dynamicLiquidity = TRUE)
-  fullMc <- calcMC(fullSol, preMerger = FALSE, dynamicLiquidity = TRUE)
-
-  nBanks <- length(labels)
-  r_L_pre <- model@pricePre[seq_len(nBanks)]
-  r_D_pre <- model@pricePre[nBanks + seq_len(nBanks)]
-  r_L_comp <- compSol@pricePost[seq_len(nBanks)]
-  r_D_comp <- compSol@pricePost[nBanks + seq_len(nBanks)]
-  r_L_full <- fullSol@pricePost[seq_len(nBanks)]
-  r_D_full <- fullSol@pricePost[nBanks + seq_len(nBanks)]
-
+.bank_simulate_one_draw <- function(model, ownerPost) {
+  if (!is.null(ownerPost)) model@ownerPost <- ownerPost
+  n <- length(model@labels)
+  L <- seq_len(n)
+  D <- n + L
   changed <- which(model@ownerPost %in% model@ownerPost[model@ownerPre != model@ownerPost])
-
-  ## Uncertainty-delta outputs (first-class, per design/ARCHITECTURE.md):
-  ## computed only for the banks whose ownership/liquidity actually pooled.
-  delta_var_W <- fullMc$sigma_W[changed]^2 - model@baseSigma_W[changed]^2
-  delta_lambda <- 0.5 * (fullMc$lambda_L[changed] + fullMc$lambda_D[changed]) -
-    0.5 * (model@baseLambda_L[changed] + model@baseLambda_D[changed])
-  ## E[Gamma] proxy = the expected liquidity penalty itself (0.5*psi*E[shortfall^2]);
-  ## recovered analytically from lambda via the same tail_probability-weighted
-  ## relationship calc_portfolio_liquidity() uses is not invertible in general,
-  ## so we recompute expected_liq_penalty directly per bank group for the delta.
-  gamma_pre <- vapply(changed, function(b) {
-    rows <- which(model@bankRow == labels[b])
-    calc_portfolio_liquidity(
-      market_size_L = model@marketSize_L[rows], market_size_D = model@marketSize_D[rows],
-      s_cond_L = model@sCondBase_L[rows], s_cond_D = model@sCondBase_D[rows],
-      outside_mu_L = model@outsideMu_L[rows], outside_mu_D = model@outsideMu_D[rows],
-      phi_out_L = model@phiOut_L[rows], phi_out_D = model@phiOut_D[rows],
-      equity = model@equity[b], liquid_assets = model@liquidAssets[b],
-      liquidity_pressure = model@liquidityPressure[b], psi = model@psi[b],
-      market_id = model@marketID[rows]
-    )$expected_liq_penalty
-  }, numeric(1))
-
-  sharesFull <- calcShares(fullSol, preMerger = FALSE)
-  weightsFull <- .bank_quantity_weights(fullSol, sharesFull)
-  gamma_post <- vapply(changed, function(b) {
-    g <- model@ownerPost[b]
-    g_members <- which(model@ownerPost == g)
-    rows <- which(weightsFull$rowBank %in% g_members)
-    expected_L_now <- sum(fullSol@marketSize_L[rows] * sharesFull$s_cond_L[rows] * sharesFull$q1_L[rows])
-    expected_D_now <- sum(fullSol@marketSize_D[rows] * sharesFull$s_cond_D[rows] * sharesFull$q1_D[rows])
-    pressure <- sum(model@liquidityPressure[g_members]) +
-      (expected_L_now - sum(model@baseMean_L[g_members])) +
-      (sum(model@baseMean_D[g_members]) - expected_D_now)
-    psi_g <- if (length(g_members) == 1L) {
-      model@psi[g_members]
-    } else {
-      switch(model@psiRule,
-        acquirer = model@psi[g_members[1]], target = model@psi[g_members[length(g_members)]],
-        min = min(model@psi[g_members]),
-        asset_weighted = .bank_asset_weighted_psi(model, g_members),
-        stop("Invalid psiRule: ", model@psiRule)
-      )
+  layout <- .bank_layout(model)
+  comp <- tryCatch(.bank_equilibrium(model, FALSE, layout = layout), error = identity)
+  comp_ok <- !inherits(comp, "error")
+  if (!length(changed)) {
+    full <- comp
+  } else {
+    full <- tryCatch(.bank_equilibrium(model, TRUE,
+      start = if (comp_ok) comp$rates else model@pricePre, layout = layout), error = identity)
+    if (comp_ok && inherits(full, "error")) {
+      retry <- model
+      retry@control.equ$damping <- min(.1, model@control.equ$damping %||% .5)
+      full <- tryCatch(.bank_equilibrium(retry, TRUE, layout = layout), error = identity)
+      if (!inherits(full, "error")) full$diagnostic$start <- "observed_damped_retry"
     }
-    calc_portfolio_liquidity(
-      market_size_L = fullSol@marketSize_L[rows], market_size_D = fullSol@marketSize_D[rows],
-      s_cond_L = sharesFull$s_cond_L[rows], s_cond_D = sharesFull$s_cond_D[rows],
-      outside_mu_L = sharesFull$outside_mu_L[rows], outside_mu_D = sharesFull$outside_mu_D[rows],
-      phi_out_L = fullSol@phiOut_L[rows], phi_out_D = fullSol@phiOut_D[rows],
-      equity = sum(model@equity[g_members]), liquid_assets = sum(model@liquidAssets[g_members]),
-      liquidity_pressure = pressure, psi = psi_g, market_id = fullSol@marketID[rows]
-    )$expected_liq_penalty
-  }, numeric(1))
-
-  list(
-    labels = labels,
-    r_L_pre = stats::setNames(r_L_pre, labels), r_D_pre = stats::setNames(r_D_pre, labels),
-    r_L_comp = stats::setNames(r_L_comp, labels), r_D_comp = stats::setNames(r_D_comp, labels),
-    r_L_full = stats::setNames(r_L_full, labels), r_D_full = stats::setNames(r_D_full, labels),
-    lambda_comp = stats::setNames(0.5 * (compMc$lambda_L + compMc$lambda_D), labels),
-    lambda_full = stats::setNames(0.5 * (fullMc$lambda_L + fullMc$lambda_D), labels),
-    sigma_W_comp = stats::setNames(compMc$sigma_W, labels),
-    sigma_W_full = stats::setNames(fullMc$sigma_W, labels),
-    changed_banks = labels[changed],
-    delta_var_W = stats::setNames(delta_var_W, labels[changed]),
-    delta_lambda = stats::setNames(delta_lambda, labels[changed]),
-    delta_E_gamma = stats::setNames(gamma_post - gamma_pre, labels[changed])
-  )
+  }
+  values <- list(pre_L = model@pricePre[L], pre_D = model@pricePre[D])
+  collect <- function(sol) list(L = unname(sol$rates[L]), D = unname(sol$rates[D]),
+    lambda = (sol$mc$lambda_L + sol$mc$lambda_D) / 2, sigma = sol$mc$sigma_W)
+  if (comp_ok) {
+    values$comp <- collect(comp)
+    if (any(!is.finite(unlist(values$comp)))) comp <- simpleError("Nonfinite competition-only quantities.")
+  }
+  if (!inherits(full, "error")) {
+    values$full <- collect(full)
+    delta <- tryCatch({
+      penalty <- attr(model, "bank_base_penalty", exact = TRUE)
+      if (is.null(penalty)) {
+        # Saved BankFit objects predate the cached calibrated baseline penalties.
+        penalty <- numeric(n)
+        for (b in changed) {
+          i <- which(layout$bank == b)
+          penalty[b] <- calc_portfolio_liquidity(model@marketSize_L[i], model@marketSize_D[i],
+            model@sCondBase_L[i], model@sCondBase_D[i], model@outsideMu_L[i], model@outsideMu_D[i],
+            model@phiOut_L[i], model@phiOut_D[i], model@equity[b], model@liquidAssets[b],
+            model@liquidityPressure[b], model@psi[b], model@marketID[i])$expected_liq_penalty
+        }
+      }
+      delta_values <- list(delta_var_W = full$mc$sigma_W^2 - model@baseSigma_W^2,
+        delta_lambda = values$full$lambda - (model@baseLambda_L + model@baseLambda_D) / 2,
+        delta_E_gamma = full$mc$penalty - penalty)
+      if (any(!is.finite(unlist(values$full))) ||
+          any(!is.finite(unlist(lapply(delta_values, `[`, changed)))))
+        stop("Nonfinite full-merger quantities.")
+      delta_values
+    }, error = identity)
+    if (inherits(delta, "error")) full <- delta else values$delta <- delta
+  }
+  info <- function(sol) {
+    if (!inherits(sol, "error")) return(c(list(ok = TRUE), sol$diagnostic))
+    list(ok = FALSE, message = conditionMessage(sol), residual = sol$residual,
+         method = sol$method, iterations = sol$iterations, evaluations = sol$evaluations)
+  }
+  list(changed = changed, values = values, calibration = list(ok = TRUE),
+       competition = info(comp), full = info(full))
 }
 
 #' Aggregate a per-quantity vector of draws into the posterior summary recipe
@@ -485,26 +492,17 @@ bank_fit <- function(parameters, data) {
 #'
 #' @keywords internal
 #' @noRd
-.bank_aggregate_draws <- function(x, scenario_diff = FALSE) {
+.bank_aggregate_draws <- function(x, scenario_diff = FALSE, requested = length(x)) {
+  if (any(!is.finite(x))) stop("Unexpected nonfinite value in a certified bank summary.")
   n <- length(x)
-  if (n <= 1L) {
-    ## Single draw / point estimate: return the point value directly (the
-    ## "single-draw == point-estimate round trip" -- no posterior summary
-    ## columns are meaningful for a degenerate 1-draw posterior).
-    return(list(value = if (n == 1L) x[[1]] else NA_real_, n_draws = n))
-  }
-  xv <- unlist(x)
-  out <- list(
-    mean = mean(xv, na.rm = TRUE), sd = stats::sd(xv, na.rm = TRUE),
-    q05 = as.numeric(stats::quantile(xv, 0.05, na.rm = TRUE, names = FALSE)),
-    q50 = as.numeric(stats::quantile(xv, 0.50, na.rm = TRUE, names = FALSE)),
-    q95 = as.numeric(stats::quantile(xv, 0.95, na.rm = TRUE, names = FALSE)),
-    n_draws = n
-  )
+  if (requested == 1L || !n)
+    return(list(value = if (n) unname(x[[1L]]) else NA_real_, n_draws = n))
+  q <- stats::quantile(x, c(.05, .50, .95), names = FALSE)
+  out <- list(mean = mean(x), sd = stats::sd(x), q05 = q[1], q50 = q[2], q95 = q[3], n_draws = n)
   if (scenario_diff) {
-    prob <- mean(xv > 0, na.rm = TRUE)
-    out$posterior_prob_positive <- prob
-    out$posterior_odds_positive <- if (prob <= 0) 0 else if (prob >= 1) Inf else prob / (1 - prob)
+    p <- mean(x > 0)
+    out$posterior_prob_positive <- p
+    out$posterior_odds_positive <- p / (1 - p)
   }
   out
 }
@@ -521,88 +519,105 @@ bank_fit <- function(parameters, data) {
 #' @param ownerPost A post-merger bank-level ownership vector (named by bank
 #'   id, or in `sort(unique(bank_id))` order) or `NULL` to reuse the
 #'   currently fitted post-merger ownership.
+#' @param mc.cores Positive integer worker count. Defaults to serial execution.
+#'   Workers fork on supported platforms. Windows uses one worker.
 #' @param ... Currently unused.
 #' @return An updated `BankFit`. `@diagnostics$counterfactual` holds the
 #'   per-bank rate/liquidity and difference summaries;
-#'   `@model@pricePost` is set from the FIRST draw's "Full Merger" solution
-#'   for convenience.
+#'   `representative_draw` identifies the source row of the first certified full
+#'   solution. The per-stage solver records include residuals and binding rates.
 #' @rdname BankFit-lifecycle
 #' @export
-setMethod("simulate", "BankFit", function(object, ownerPost = NULL, ...) {
-  draws <- object@diagnostics$draws
-  results <- lapply(draws, .bank_simulate_one_draw, ownerPost = ownerPost)
-
-  nDraws <- length(results)
-  labels <- results[[1]]$labels
-
-  perBank <- function(field) {
-    stats::setNames(lapply(labels, function(b) {
-      vals <- lapply(results, function(r) {
-        val <- r[[field]][b]
-        if (is.na(val)) NA_real_ else as.numeric(val)
-      })
-      .bank_aggregate_draws(vals, scenario_diff = FALSE)
-    }), labels)
+setMethod("simulate", "BankFit", function(object, ownerPost = NULL, mc.cores = 1L, ...) {
+  n <- object@diagnostics$n_draws
+  labels <- object@observed$labels
+  if (!is.null(ownerPost)) {
+    ownerPost <- as.character(.bank_align(ownerPost, labels, "ownerPost"))
+    if (anyNA(ownerPost) || any(!nzchar(ownerPost))) stop("Invalid post-merger bank owner.")
   }
-
-  perBank_diff <- function(field_full, field_comp) {
-    changedLabels <- results[[1]]$changed_banks
-    stats::setNames(lapply(changedLabels, function(b) {
-      vals <- lapply(results, function(r) {
-        as.numeric(r[[field_full]][b]) - as.numeric(r[[field_comp]][b])
-      })
-      .bank_aggregate_draws(vals, scenario_diff = TRUE)
-    }), changedLabels)
+  if (length(mc.cores) != 1L || !is.numeric(mc.cores) || !is.finite(mc.cores) ||
+      mc.cores < 1 || mc.cores != floor(mc.cores)) stop("mc.cores must be a positive integer.")
+  workers <- if (.Platform$OS.type == "windows") 1L else min(n, mc.cores)
+  failed <- function(e) list(calibration = list(ok = FALSE, message = conditionMessage(e)))
+  run <- function(i) {
+    model <- tryCatch(.bank_baseline(object, i), error = identity)
+    if (inherits(model, "error")) return(failed(model))
+    tryCatch(.bank_simulate_one_draw(model, ownerPost), error = function(e)
+      list(calibration = list(ok = TRUE), simulation = list(ok = FALSE, message = conditionMessage(e))))
   }
-
-  perBank_delta <- function(field) {
-    changedLabels <- results[[1]]$changed_banks
-    stats::setNames(lapply(changedLabels, function(b) {
-      vals <- lapply(results, function(r) as.numeric(r[[field]][b]))
-      .bank_aggregate_draws(vals, scenario_diff = TRUE)
-    }), changedLabels)
+  results <- if (workers == 1L) lapply(seq_len(n), run) else
+    parallel::mclapply(seq_len(n), run, mc.cores = workers, mc.set.seed = FALSE)
+  for (i in seq_along(results)) {
+    if (inherits(results[[i]], "try-error") || is.null(results[[i]]))
+      results[[i]] <- list(worker = list(ok = FALSE, message = "Worker did not return this draw."))
   }
-
-  counterfactual <- list(
-    n_draws = nDraws,
-    rates = list(
-      pre_L = perBank("r_L_pre"), pre_D = perBank("r_D_pre"),
-      comp_L = perBank("r_L_comp"), comp_D = perBank("r_D_comp"),
-      full_L = perBank("r_L_full"), full_D = perBank("r_D_full")
-    ),
-    liquidity = list(
-      lambda_comp = perBank("lambda_comp"), lambda_full = perBank("lambda_full"),
-      sigma_W_comp = perBank("sigma_W_comp"), sigma_W_full = perBank("sigma_W_full")
-    ),
-    ## Uncertainty-delta outputs (first-class, per design/ARCHITECTURE.md's
-    ## "Counterfactual uncertainty response"): Delta Var(pooled shortfall),
-    ## Delta shadow-cost Lambda, Delta E[Gamma] -- for banks whose ownership
-    ## changed, comparing the "Full Merger" (dynamic liquidity pooling)
-    ## scenario against each bank's OWN frozen pre-merger baseline.
-    uncertainty_delta = list(
-      delta_var_W = perBank_delta("delta_var_W"),
-      delta_lambda = perBank_delta("delta_lambda"),
-      delta_E_gamma = perBank_delta("delta_E_gamma")
-    ),
-    ## Scenario-difference quantities (Full Merger minus Competition-only):
-    ## the risk-pooling offset attributable specifically to liquidity, net
-    ## of the pure ownership/pricing effect already captured by
-    ## Competition-only.
-    scenario_diff = list(
-      lambda_pooling_offset = perBank_diff("lambda_full", "lambda_comp"),
-      rate_L_pooling_offset = perBank_diff("r_L_full", "r_L_comp"),
-      rate_D_pooling_offset = perBank_diff("r_D_full", "r_D_comp")
-    )
-  )
-
-  if (!is.null(ownerPost)) object@model@ownerPost <- .bank_align(ownerPost, labels, "ownerPost")
-  object@model@pricePost <- c(results[[1]]$r_L_full, results[[1]]$r_D_full)
+  info <- object@diagnostics$draw_info %||% data.frame(row = seq_len(n))
+  valid <- function(stage) vapply(results, function(x) isTRUE(x[[stage]]$ok), logical(1))
+  calibrated <- valid("calibration")
+  comp <- valid("competition")
+  full <- valid("full")
+  paired <- comp & full
+  stages <- c("worker", "calibration", "simulation", "competition", "full")
+  failures <- list()
+  for (i in seq_along(results)) for (stage in stages) {
+    item <- results[[i]][[stage]]
+    if (!is.null(item) && !item$ok)
+      failures[[length(failures) + 1L]] <- data.frame(info[i,,drop = FALSE], stage = stage,
+        message = item$message, residual = item$residual %||% NA_real_, row.names = NULL)
+  }
+  if (length(failures)) {
+    failures <- do.call(rbind, failures)
+    if (n == 1L) stop("Bank draw ", info$row, " failed at ", failures$stage[1], ": ",
+                       failures$message[1], call. = FALSE)
+    warning(sum(!paired), " of ", n, " bank draw(s) incomplete. Summaries are conditional on success.",
+            call. = FALSE)
+  } else failures <- data.frame()
+  aligned <- which(vapply(results, function(x) !is.null(x$values), logical(1)))
+  changed <- if (length(aligned)) results[[aligned[1]]]$changed else integer()
+  has_baseline <- calibrated & seq_len(n) %in% aligned
+  summarize <- function(fn, include, banks = seq_along(labels), diff = FALSE) {
+    values <- lapply(results[include], function(x) fn(x$values))
+    stats::setNames(lapply(banks, function(b)
+      .bank_aggregate_draws(vapply(values, function(v) v[[b]], numeric(1)), diff, n)), labels[banks])
+  }
+  cf <- list(n_draws = n, counts = c(requested = n, calibrated = sum(calibrated),
+    competition = sum(comp), full = sum(full), paired = sum(paired), incomplete = sum(!paired)),
+    conditional_on_success = any(!paired), failures = failures, draw_info = info,
+    solver = lapply(results, function(x) x[intersect(stages, names(x))]))
+  cf$rates <- list(pre_L = summarize(function(v) v$pre_L, has_baseline),
+                   pre_D = summarize(function(v) v$pre_D, has_baseline))
+  cf$liquidity <- list()
+  for (stage in c("comp", "full")) {
+    ok <- if (stage == "comp") comp else full
+    for (side in c("L","D"))
+      cf$rates[[paste(stage, side, sep = "_")]] <- summarize(function(v) v[[stage]][[side]], ok)
+    cf$liquidity[[paste0("lambda_", stage)]] <- summarize(function(v) v[[stage]]$lambda, ok)
+    cf$liquidity[[paste0("sigma_W_", stage)]] <- summarize(function(v) v[[stage]]$sigma, ok)
+  }
+  for (field in c("delta_var_W", "delta_lambda", "delta_E_gamma"))
+    cf$uncertainty_delta[[field]] <- summarize(function(v) v$delta[[field]], full, changed, TRUE)
+  for (field in c("lambda","L","D")) {
+    label <- if (field == "lambda") field else paste0("rate_",field)
+    cf$scenario_diff[[paste0(label,"_pooling_offset")]] <- summarize(
+      function(v) v$full[[field]] - v$comp[[field]], paired, changed, TRUE)
+  }
+  object@diagnostics$representative_draw <- NA_integer_
+  object@model <- NULL
+  if (any(full)) {
+    i <- which(full)[1L]
+    model <- .bank_baseline(object, i)
+    if (!is.null(ownerPost)) model@ownerPost <- ownerPost
+    model@pricePost <- stats::setNames(c(results[[i]]$values$full$L, results[[i]]$values$full$D),
+                                      rep(labels, 2L))
+    object@model <- model
+    object@diagnostics$representative_draw <- info$row[i]
+  }
+  object@diagnostics$status <- if (all(paired)) "completed" else if (any(comp | full)) "partial" else "failed"
+  object@diagnostics$calibration_status <- vapply(results, function(x)
+    if (is.null(x$calibration)) "pending" else if (x$calibration$ok) "calibrated" else "failed", character(1))
+  object@diagnostics$calibration_failures <- vapply(results, function(x)
+    x$calibration$message %||% NA_character_, character(1))
   object@diagnostics$route <- "simulate"
-  object@diagnostics$counterfactual <- counterfactual
+  object@diagnostics$counterfactual <- cf
   object
 })
-
-## simulate_steps() / respecify(): intentionally NOT overridden for BankFit.
-## They inherit FinancialFit's default-reject methods (FinancialArchitecture.R),
-## which stop() with an explicit, family-named message. See the roxygen note
-## above ("Designed seam for the opt-in primitive-shift path").

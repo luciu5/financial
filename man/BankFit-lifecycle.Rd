@@ -5,7 +5,7 @@
 \alias{simulate,BankFit-method}
 \title{Bank merger counterfactual: constructor, posterior mapping, uncertainty deltas}
 \usage{
-\S4method{simulate}{BankFit}(object, ownerPost = NULL, ...)
+\S4method{simulate}{BankFit}(object, ownerPost = NULL, mc.cores = 1L, ...)
 }
 \arguments{
 \item{object}{A \code{BankFit}.}
@@ -14,13 +14,16 @@
 id, or in \code{sort(unique(bank_id))} order) or \code{NULL} to reuse the
 currently fitted post-merger ownership.}
 
+\item{mc.cores}{Positive integer worker count. Defaults to serial execution.
+Workers fork on supported platforms. Windows uses one worker.}
+
 \item{...}{Currently unused.}
 }
 \value{
 An updated \code{BankFit}. \verb{@diagnostics$counterfactual} holds the
 per-bank rate/liquidity and difference summaries;
-\verb{@model@pricePost} is set from the FIRST draw's "Full Merger" solution
-for convenience.
+\code{representative_draw} identifies the source row of the first certified full
+solution. The per-stage solver records include residuals and binding rates.
 }
 \description{
 Construct a bank fit with \code{\link[=bank_fit]{bank_fit()}} from supplied numeric point estimates
@@ -43,8 +46,10 @@ basis points. Loan and deposit rate increases have different customer meanings.
 
 For one supplied draw, each quantity is a list with \code{value} and \code{n_draws}.
 Multiple draws give mean/sd/q05/q50/q95/n_draws and difference-sign summaries.
-\verb{@model} and \verb{@model@pricePost} contain the first draw's solution, not a
-posterior mean. Use aggregated diagnostics for multi-draw reporting.
+\code{counts} and \code{failures} report coverage by stage and source draw. A
+partial summary uses the draws that completed its stage. Paired offsets
+require both scenarios. The representative model comes from the first
+certified full scenario, or is NULL if every full scenario failed.
 
 Read \code{vignette("bank-liquidity-merger", package = "financial")} when available,
 or follow the source-guide link in the repository README.

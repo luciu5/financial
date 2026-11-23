@@ -62,12 +62,15 @@ bank_param_scalar <- function(params, name) {
   if (!(name %in% names(params))) {
     stop("Missing bank parameter: ", name)
   }
-  as.numeric(params[[name]])
+  value <- as.numeric(params[[name]])
+  if (!is.finite(value)) stop("Nonfinite bank parameter: ", name)
+  value
 }
 
 #' @keywords internal
 #' @noRd
 bank_param_vector <- function(params, prefix, n) {
+  if (n == 0L) return(numeric())
   names_bracket <- paste0(prefix, "[", seq_len(n), "]")
   names_dot <- paste0(prefix, ".", seq_len(n))
 
@@ -220,53 +223,43 @@ calc_bank_psi <- function(Z_psi, gamma_psi) {
 #' @return A numeric matrix, `N_draws x N_params`, with `N_draws >= 1`.
 #' @keywords internal
 #' @noRd
-normalize_bank_draws <- function(parameters) {
-  if (is.numeric(parameters) && is.null(dim(parameters))) {
-    if (is.null(names(parameters)) || any(!nzchar(names(parameters)))) {
-      stop("A vector 'parameters' argument to bank_fit() must be a NAMED numeric vector.")
-    }
-    return(matrix(parameters, nrow = 1, dimnames = list(NULL, names(parameters))))
+normalize_bank_draws <- function(parameters, data, draw_ids = NULL) {
+  vars <- c("alpha_bar_L", "alpha_bar_D", "sigma_alpha_state_L", "sigma_alpha_state_D",
+    "alpha_state_raw_L", "alpha_state_raw_D", "alpha_out_L", "alpha_out_D",
+    "log_phi_bar_L", "log_phi_bar_D")
+  if (ncol(data$Z_psi)) vars <- c(vars, "gamma_psi")
+  if (ncol(data$H_out_L)) vars <- c(vars, "theta_out_L")
+  if (ncol(data$H_out_D)) vars <- c(vars, "theta_out_D")
+  if (ncol(data$W_L)) vars <- c(vars, "eta_L")
+  if (ncol(data$W_D)) vars <- c(vars, "eta_D")
+  if (inherits(parameters, c("CmdStanMCMC", "CmdStanMLE"))) {
+    parameters <- parameters$draws(variables = vars)
   }
-
-  if (is.matrix(parameters)) {
-    if (is.null(colnames(parameters))) {
-      stop("A matrix 'parameters' argument to bank_fit() must have column names.")
-    }
-    storage.mode(parameters) <- "double"
-    return(parameters)
+  if (inherits(parameters, "draws")) {
+    if (!requireNamespace("posterior", quietly = TRUE))
+      stop("Direct posterior ingestion requires the posterior package.")
+    available <- posterior::variables(parameters)
+    keep <- sub("(\\[|\\.[0-9]).*$", "", available) %in% vars
+    parameters <- posterior::as_draws_df(posterior::subset_draws(parameters, variable = available[keep]))
+    parameters <- as.data.frame(parameters)
   }
-
-  if (is.data.frame(parameters)) {
-    return(as.matrix(parameters))
-  }
-
-  if (inherits(parameters, "CmdStanMCMC") || inherits(parameters, "CmdStanMLE")) {
-    if (!requireNamespace("posterior", quietly = TRUE)) {
-      stop("Package 'posterior' is required to ingest a CmdStanR fit object directly; ",
-        "install 'posterior' or pass a plain matrix/data.frame of draws instead.")
-    }
-    draws_df <- posterior::as_draws_df(parameters$draws())
-    draws_df <- as.data.frame(draws_df, check.names = FALSE)
-    draws_df <- draws_df[, !names(draws_df) %in% c(".chain", ".iteration", ".draw"), drop = FALSE]
-    return(as.matrix(draws_df))
-  }
-
-  if (inherits(parameters, "draws_array") || inherits(parameters, "draws_df") || inherits(parameters, "draws_matrix")) {
-    if (!requireNamespace("posterior", quietly = TRUE)) {
-      stop("Package 'posterior' is required to ingest a 'posterior::draws' object directly; ",
-        "install 'posterior' or pass a plain matrix/data.frame of draws instead.")
-    }
-    draws_df <- posterior::as_draws_df(parameters)
-    draws_df <- as.data.frame(draws_df, check.names = FALSE)
-    draws_df <- draws_df[, !names(draws_df) %in% c(".chain", ".iteration", ".draw"), drop = FALSE]
-    return(as.matrix(draws_df))
-  }
-
-  stop(
-    "Unsupported 'parameters' argument to bank_fit(): must be a named numeric ",
-    "vector, a matrix/data.frame of draws, or (optionally) a posterior::draws ",
-    "object / cmdstanr fit. Got class: ", paste(class(parameters), collapse = "/")
-  )
+  if (is.numeric(parameters) && is.null(dim(parameters)))
+    parameters <- matrix(parameters, nrow = 1L, dimnames = list(NULL, names(parameters)))
+  if (!(is.matrix(parameters) || is.data.frame(parameters)) || !nrow(parameters) ||
+      is.null(colnames(parameters)) || anyDuplicated(colnames(parameters)))
+    stop("Supply named numeric bank parameters or draws with unique variable names.")
+  ids <- seq_len(nrow(parameters))
+  info <- data.frame(row = ids)
+  for (nm in intersect(c(".chain", ".iteration", ".draw"), colnames(parameters)))
+    info[[nm]] <- as.numeric(parameters[, nm])
+  if (is.null(draw_ids)) draw_ids <- ids
+  if (!is.numeric(draw_ids) || !length(draw_ids) || anyNA(draw_ids) ||
+      any(!draw_ids %in% ids) || anyDuplicated(draw_ids))
+    stop("draw_ids must be unique integer row positions within the supplied draws.")
+  cols <- sub("(\\[|\\.[0-9]).*$", "", colnames(parameters)) %in% vars
+  values <- as.matrix(parameters[draw_ids, cols, drop = FALSE])
+  if (!is.numeric(values) || !ncol(values)) stop("No usable numeric bank parameter columns.")
+  list(values = values, info = info[draw_ids, , drop = FALSE])
 }
 
 #' Extract a named-vector "draw" from a draws matrix (bracket/dot both supported)

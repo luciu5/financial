@@ -193,10 +193,18 @@ produce per-quantity mean, sd, q05/q50/q95 and n_draws. Difference summaries als
 include the fraction of draws above zero and associated odds. Arbitrary
 hand-created rows are not automatically a posterior sample.
 
-For multirow input, `fit@model` and the simulated `fit@model@pricePost` contain
-the **first draw's** result, not the posterior mean. Use the aggregated
-`@diagnostics$counterfactual` fields for draw summaries; the `$value` extraction
-helper above is intentionally for a point estimate only. Matrix/data.frame
+For repeated mergers, `bank_fit(parameters, data, draw_ids = ids)` calibrates
+the selected rows once. Use `storage = "compact"` to retain fewer models and
+rebuild baselines on demand. Row positions refer to the original input.
+`simulate(fit, ownerPost, mc.cores = 2L)` processes draws in parallel on
+platforms with fork support.
+
+Check `result@diagnostics$counterfactual$counts` before interpreting a summary.
+The competition-only and full scenarios can have different denominators.
+Pooling offsets require both to have passed on the same draw. The failures
+table identifies the source row and stage, and the solver records give residuals
+and binding rates. The representative model uses the first certified full draw,
+identified by `result@diagnostics$representative_draw`. Matrix/data.frame
 ingestion needs no Stan toolchain; direct posterior/CmdStanR draw objects require
 the optional `posterior` package.
 

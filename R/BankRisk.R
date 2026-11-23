@@ -149,30 +149,17 @@ single_market_beta_excess_moments <- function(exposure_L,
   q_D <- (seq_len(n_quad) - 0.5) / n_quad
   w_D <- stats::dbeta(q_D, dep_shape$shape1, dep_shape$shape2) / n_quad
 
-  second <- 0
-  tail_probability <- 0
-  lambda_score_L <- 0
-  lambda_score_D <- 0
-  for (k in seq_along(q_D)) {
-    base <- centered_const - exposure_D * q_D[k]
-    cutoff <- -base / exposure_L
-    tail0 <- beta_tail_prob(cutoff, loan_shape$shape1, loan_shape$shape2)
-    tail1 <- beta_tail_first_moment(cutoff, loan_shape$shape1, loan_shape$shape2)
-    tail2 <- beta_tail_second_moment(cutoff, loan_shape$shape1, loan_shape$shape2)
-    excess_first <- base * tail0 + exposure_L * tail1
-
-    tail_probability <- tail_probability + w_D[k] * tail0
-    second <- second + w_D[k] * (
-      base^2 * tail0 +
-        2 * base * exposure_L * tail1 +
-        exposure_L^2 * tail2
-    )
-    lambda_score_L <- lambda_score_L + w_D[k] * (
-      base * (tail1 - q1_L * tail0) +
-        exposure_L * (tail2 - q1_L * tail1)
-    )
-    lambda_score_D <- lambda_score_D + w_D[k] * (q1_D - q_D[k]) * excess_first
-  }
+  base <- centered_const - exposure_D * q_D
+  cutoff <- -base / exposure_L
+  tail0 <- beta_tail_prob(cutoff, loan_shape$shape1, loan_shape$shape2)
+  tail1 <- beta_tail_first_moment(cutoff, loan_shape$shape1, loan_shape$shape2)
+  tail2 <- beta_tail_second_moment(cutoff, loan_shape$shape1, loan_shape$shape2)
+  excess_first <- base * tail0 + exposure_L * tail1
+  tail_probability <- sum(w_D * tail0)
+  second <- sum(w_D * (base^2 * tail0 + 2 * base * exposure_L * tail1 + exposure_L^2 * tail2))
+  lambda_score_L <- sum(w_D * (base * (tail1 - q1_L * tail0) +
+    exposure_L * (tail2 - q1_L * tail1)))
+  lambda_score_D <- sum(w_D * (q1_D - q_D) * excess_first)
 
   list(
     expected_liq_penalty = 0.5 * psi * max(second, 0),

@@ -13,9 +13,8 @@ the calibrated \code{BankMarket} legacy-style result object in its inherited
 \code{model} slot.
 }
 \details{
-For a multi-draw posterior (see \code{\link[=bank_fit]{bank_fit()}} and
-\code{design/STAN-BANKFIT-MAPPING.md}), \code{BankFit@model} holds the \code{BankMarket}
-built from the FIRST draw (or the point estimate), and \code{BankFit@diagnostics$draws}
-holds the full list of per-draw \code{BankMarket} objects plus the draw matrix,
-so that \code{\link[=simulate]{simulate()}} can map over all draws.
+For posterior input, \code{\link[=bank_fit]{bank_fit()}} records a shared draw index and the
+calibrated baselines or compact parameter storage. The model represents
+the first successful calibration or, after simulation, the first certified
+full merger. It is NULL when that stage has no successful draw.
 }

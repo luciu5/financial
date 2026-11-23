@@ -3,18 +3,7 @@
 \docType{class}
 \name{BankFit-class}
 \alias{BankFit-class}
-\title{A \code{FinancialFit}-compatible wrapper for the bank liquidity / stability family}
+\title{A fitted bank liquidity model}
 \description{
-\code{BankFit} is the concrete \code{FinancialFit} subclass for the bank module
-family (see \code{design/ARCHITECTURE.md}'s "Fit / lifecycle contract" and
-"Fit hierarchy: WRAP, do not multiply-inherit (RULING)"). Mirrors
-\code{DebtFit} exactly: it does not multiply-inherit from \code{Antitrust}, it holds
-the calibrated \code{BankMarket} legacy-style result object in its inherited
-\code{model} slot.
-}
-\details{
-For posterior input, \code{\link[=bank_fit]{bank_fit()}} records a shared draw index and the
-calibrated baselines or compact parameter storage. The model represents
-the first successful calibration or, after simulation, the first certified
-full merger. It is NULL when that stage has no successful draw.
+Stores parameter draws and observed inputs for the paper's merger experiments.
 }

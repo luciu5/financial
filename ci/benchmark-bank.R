@@ -25,6 +25,7 @@ make_data <- function(single) {
   x$H_out_L <- x$H_out_D <- matrix(1, n, 1)
   x$W_L <- x$W_D <- matrix(0, n, 0)
   x$Z_psi <- matrix(0, nbank, 1)
+  x$liquidity_pressure <- setNames(rep(6,nbank),ids)
   x$assets <- setNames(rep(100, nbank), ids)
   x$equity <- setNames(rep(10, nbank), ids)
   x$liquid_assets <- setNames(rep(5, nbank), ids)
@@ -32,29 +33,6 @@ make_data <- function(single) {
   x
 }
 audit <- identical(Sys.getenv("BANK_BENCH_AUDIT"), "1")
-if (audit) {
-  # Use the independent release-test demand and ownership derivatives. Both
-  # revisions are judged on their returned rates, including the active bounds.
-  gate <- parse("tests/testthat/test-bank-release-economic-gate.R")
-  for (expr in gate) if (identical(expr[[1L]], as.name("<-"))) eval(expr)
-  one_draw <- getFromNamespace(".bank_simulate_one_draw", "financial")
-  check <- function(model, rates, dynamic) {
-    n <- length(model@labels)
-    L <- rates[seq_len(n)]
-    D <- rates[n + seq_len(n)]
-    model@pricePost <- rates
-    shares <- .release_gate_softmax(model, L, D)
-    eq <- .release_gate_quantities_and_derivatives(model, shares)
-    mc <- calcMC(model, FALSE, dynamicLiquidity = dynamic)
-    loan <- eq$Q_L + eq$F_L %*% (L - mc$mc_L - model@omega_L)
-    deposit <- eq$F_D %*% (mc$mc_D + model@omega_D - D) - eq$Q_D
-    score <- c(loan / eq$Q_L, deposit / eq$Q_D)
-    caps <- rep(c(model@loanRateUpper, model@depositRateUpper), each = n)
-    score[rates <= 1e-10] <- pmax(score[rates <= 1e-10], 0)
-    score[rates >= caps - 1e-10] <- pmin(score[rates >= caps - 1e-10], 0)
-    max(abs(score))
-  }
-}
 for (single in c(TRUE,FALSE)) {
   x <- make_data(single)
   ids <- sort(unique(x$bank_id))
@@ -71,35 +49,14 @@ for (single in c(TRUE,FALSE)) {
   fit_time <- proc.time()[["elapsed"]] - start
   scenarios <- list(replace(ids, 2, ids[1]), replace(ids, 3, ids[2]))
   fixture <- if (single) "single" else "sparse"
-  if (audit) {
-    rows <- list()
-    for (draw in seq_len(nrow(draws))) for (scenario in seq_along(scenarios)) {
-      model <- fit@diagnostics$draws[[draw]]
-      post <- scenarios[[scenario]]
-      model@ownerPost <- post
-      sol <- one_draw(model, post)
-      for (stage in c("comp","full")) {
-        if (is.null(sol$values)) {
-          rates <- c(sol[[paste0("r_L_",stage)]], sol[[paste0("r_D_",stage)]])
-          lambda <- sol[[paste0("lambda_",stage)]]
-          sigma <- sol[[paste0("sigma_W_",stage)]]
-        } else {
-          v <- sol$values[[stage]]
-          if (is.null(v)) next
-          rates <- c(v$L, v$D)
-          lambda <- v$lambda
-          sigma <- v$sigma
-        }
-        rows[[length(rows)+1L]] <- data.frame(draw,scenario,stage,bank=model@labels,
-          rate_L = head(unname(rates), length(ids)), rate_D = tail(unname(rates), length(ids)),
-          lambda = unname(lambda), sigma = unname(sigma), residual = check(model,rates,stage=="full"))
-      }
-    }
-    saveRDS(do.call(rbind,rows), file.path(out,paste0(fixture,"-audit.rds")))
-    next
-  }
   start <- proc.time()[["elapsed"]]
   results <- lapply(scenarios, function(owner) simulate(fit, ownerPost = owner, mc.cores = workers)@diagnostics$counterfactual)
+  if (audit) {
+    diag <- do.call(rbind,lapply(seq_along(results),function(i)
+      cbind(scenario=i,results[[i]]$draws$diagnostics)))
+    stopifnot(all(diag$Value < 1e-7))
+    saveRDS(diag,file.path(out,paste0(fixture,"-audit.rds")))
+  }
   sec <- proc.time()[["elapsed"]] - start
   cat(fixture, "draws", nrow(draws), "scenarios", length(results), "fit_sec", fit_time, "simulation_sec", sec, "\n")
   saveRDS(results, file.path(out, paste0(fixture, ".rds")))

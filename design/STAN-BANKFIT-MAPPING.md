@@ -1,3 +1,11 @@
+# Current bank model mapping
+
+The package follows the selected-year liquidity model in the stability manuscript. The maintained input and output contracts are documented in the bank merger vignette and in the help for `bank_fit` and `bank_merger_draw`. Run `ci/check-bank-paper.R` against the paper checkout to compare all instrument rates and treasury savings under footprint pricing, county pricing and historical dependence.
+
+## Historical implementation notes
+
+The notes below describe the earlier frozen-wedge implementation.
+
 # Stan posterior -> BankFit ingestion contract
 
 Derived from stability@cc95e2e0. `financial` consumes Stan output; it does NOT run Stan.

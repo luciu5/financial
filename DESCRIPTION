@@ -32,6 +32,7 @@ Collate:
     'DebtSummary.R'
     'BankClasses.R'
     'BankBalanceSheet.R'
+    'BankRateGame.R'
     'BankEquilibrium.R'
     'BankCounterfactual.R'
     'BankRisk.R'

@@ -3,54 +3,43 @@
 \name{BankFit-lifecycle}
 \alias{BankFit-lifecycle}
 \alias{simulate,BankFit-method}
-\title{Bank merger counterfactual: constructor, posterior mapping, uncertainty deltas}
+\title{Simulate a bank merger under common ownership with separate or pooled treasuries}
 \usage{
-\S4method{simulate}{BankFit}(object, ownerPost = NULL, mc.cores = 1L, ...)
+\S4method{simulate}{BankFit}(
+  object,
+  ownerPost = NULL,
+  mc.cores = 1L,
+  ...,
+  pair = NULL,
+  county = FALSE,
+  exposure = 0.5,
+  min_volume = 1e+09,
+  history = NULL
+)
 }
 \arguments{
-\item{object}{A \code{BankFit}.}
+\item{object}{A BankFit.}
 
-\item{ownerPost}{A post-merger bank-level ownership vector (named by bank
-id, or in \code{sort(unique(bank_id))} order) or \code{NULL} to reuse the
-currently fitted post-merger ownership.}
+\item{ownerPost}{Bank ownership vector in label order or named by bank ID.}
 
-\item{mc.cores}{Positive integer worker count. Defaults to serial execution.
-Workers fork on supported platforms. Windows uses one worker.}
+\item{mc.cores}{Number of parallel draws on platforms with fork support.}
 
-\item{...}{Currently unused.}
+\item{...}{Reserved.}
+
+\item{pair}{Alternative to ownerPost. Buyer and target labels in order.}
+
+\item{county}{Use county-specific pricing within the merger footprint.}
+
+\item{exposure}{Minimum footprint exposure for repricing rivals.}
+
+\item{min_volume}{Minimum rival volume in dollars.}
+
+\item{history}{Optional prior-year county participation innovations.}
 }
 \value{
-An updated \code{BankFit}. \verb{@diagnostics$counterfactual} holds the
-per-bank rate/liquidity and difference summaries;
-\code{representative_draw} identifies the source row of the first certified full
-solution. The per-stage solver records include residuals and binding rates.
+The fit with a representative BankMarket, draw-level paper tables,
+posterior summaries and source draw IDs in diagnostics.
 }
 \description{
-Construct a bank fit with \code{\link[=bank_fit]{bank_fit()}} from supplied numeric point estimates
-or draws, then use \code{simulate()} for one merger. No estimation is performed by
-this workflow. Both post scenarios use the same ownership: competition-only
-holds baseline liquidity wedges fixed and the full merger permits pooling.
-
-\code{simulate()} changes ownership/exposure while holding calibrated Beta
-participation primitives fixed. Sequential \code{simulate_steps()}, \code{respecify()}
-and opt-in primitive-shift uncertainty steps are not implemented and are not
-part of this single-step workflow. Numerical failures must be resolved before
-treating rates as equilibrium predictions; finite rates alone are insufficient.
-}
-\details{
-\verb{@diagnostics$counterfactual$scenario_diff} reports full merger minus
-competition-only for changed banks. \code{uncertainty_delta} instead compares the
-full merger with each changed bank's own frozen pre-merger reference.
-Rate inputs/outputs are decimals; multiply a rate difference by 10000 for
-basis points. Loan and deposit rate increases have different customer meanings.
-
-For one supplied draw, each quantity is a list with \code{value} and \code{n_draws}.
-Multiple draws give mean/sd/q05/q50/q95/n_draws and difference-sign summaries.
-\code{counts} and \code{failures} report coverage by stage and source draw. A
-partial summary uses the draws that completed its stage. Paired offsets
-require both scenarios. The representative model comes from the first
-certified full scenario, or is NULL if every full scenario failed.
-
-Read \code{vignette("bank-liquidity-merger", package = "financial")} when available,
-or follow the source-guide link in the repository README.
+Simulate a bank merger under common ownership with separate or pooled treasuries
 }

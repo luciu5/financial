@@ -1,3 +1,5 @@
+The current bank economics and public inputs are described in [the bank model mapping](STAN-BANKFIT-MAPPING.md). Bank descriptions below document the original migration.
+
 # `financial` package — frozen migration architecture
 
 Status: **FROZEN** (Phase 2–4 complete). Implementation waves build against this contract.

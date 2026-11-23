@@ -1,3 +1,7 @@
+## Development
+
+- Bank mergers now use the paper’s asset-scaled treasury objective, measured liquidity pressure and fixed-state participation response. Both scenarios reprice treasury risk. Fits consume gamma_kappa and return annual dollar savings.
+
 # financial 0.1.0
 
 - Document complete finite debt margins and runnable debt/bank examples, including optional total assets.

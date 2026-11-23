@@ -20,6 +20,8 @@
     market_state_region_id = rep(1L, n),
     group_id = bank_id,
     Z_psi = matrix(c(0, 0, 0), nrow = 3, ncol = 1),
+    assets = c(A=150,B=120,C=180),
+    liquidity_pressure = c(A=5,B=4,C=6),
     equity = c(A = 10, B = 8, C = 12),
     liquid_assets = c(A = 5, B = 4, C = 6)
   )
@@ -33,6 +35,6 @@
     `theta_out_L[1]` = 0, `theta_out_D[1]` = 0,
     alpha_out_L = -1.7, alpha_out_D = -1.7,
     log_phi_bar_L = log(15), log_phi_bar_D = log(15),
-    gamma_psi = 0
+    gamma_kappa = 0
   )
 }

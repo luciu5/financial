@@ -69,6 +69,7 @@ data <- list(
   out_iv_L = rep(0, 6), out_iv_D = rep(0, 6),
   market_state_region_id = rep(1L, 6), group_id = bank_id,
   Z_psi = matrix(0, 3, 1), equity = c(A = 10, B = 8, C = 12),
+  liquidity_pressure = c(A = 5, B = 4, C = 6),
   liquid_assets = c(A = 5, B = 4, C = 6), assets = c(A = 150, B = 120, C = 180)
 )
 parameters <- c(
@@ -77,12 +78,12 @@ parameters <- c(
   `alpha_state_raw_L[1]` = 0, `alpha_state_raw_D[1]` = 0,
   `theta_out_L[1]` = 0, `theta_out_D[1]` = 0,
   alpha_out_L = -1.7, alpha_out_D = -1.7,
-  log_phi_bar_L = log(15), log_phi_bar_D = log(15), gamma_psi = 0
+  log_phi_bar_L = log(15), log_phi_bar_D = log(15), gamma_kappa = 0
 )
 bank <- bank_fit(parameters, data)
 merger <- simulate(bank, ownerPost = c(A = "AB", B = "AB", C = "C"))
-merger@diagnostics$counterfactual$rates$full_L
-merger@diagnostics$counterfactual$scenario_diff
+merger@diagnostics$counterfactual$draws$rates
+merger@diagnostics$counterfactual$draws$comparison
 ```
 
 The counterfactual reports competition-only and pooled-liquidity rates, plus

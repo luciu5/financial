@@ -7,7 +7,11 @@
 \alias{calcPrices,LogitDebt-method}
 \alias{calcMC,LogitDebt-method}
 \alias{calcMargins,LogitDebt-method}
-\title{Equilibrium methods for the \code{LogitDebt} class}
+\alias{calcPrices,DebtFit-method}
+\alias{calcShares,DebtFit-method}
+\alias{calcMC,DebtFit-method}
+\alias{calcMargins,DebtFit-method}
+\title{Prices, shares, costs and margins under limited liability}
 \usage{
 \S4method{calcSlopes}{LogitDebt}(object)
 
@@ -24,9 +28,25 @@
 \S4method{calcMC}{LogitDebt}(object, preMerger = TRUE)
 
 \S4method{calcMargins}{LogitDebt}(object, preMerger = TRUE, level = FALSE)
+
+\S4method{calcPrices}{DebtFit}(object, preMerger = TRUE, isMax = FALSE, ...)
+
+\S4method{calcShares}{DebtFit}(
+  object,
+  preMerger = TRUE,
+  revenue = FALSE,
+  insideOnly = FALSE,
+  outSideOnly = FALSE
+)
+
+\S4method{calcMC}{DebtFit}(object, preMerger = TRUE)
+
+\S4method{calcMargins}{DebtFit}(object, preMerger = TRUE, level = FALSE)
 }
 \arguments{
-\item{object}{an instance of class \code{LogitDebt}.}
+\item{object}{A \code{LogitDebt} model or the \code{DebtFit} returned by \code{\link[=debt_fit]{debt_fit()}}
+or \code{\link[antitrust:simulate]{antitrust::simulate()}}. Both contain the pre- and post-merger states.
+Demand calibration with \code{calcSlopes()} takes a \code{LogitDebt} model.}
 
 \item{preMerger}{when \code{TRUE}, computes equilibrium prices/shares/margins
 under the pre-merger regime. When \code{FALSE}, calculates the post-merger
@@ -59,14 +79,14 @@ corresponding named numeric vector (or, for \code{calcShares(outSideOnly = TRUE)
 \description{
 \code{calcShares}, \code{calcSlopes}, \code{calcPrices}, \code{calcMC}, \code{calcMargins} methods
 for the \code{LogitDebt} class, migrated from
-\code{MergerDebt/R/Debt-methods.R} (SHA \code{ea727430}). Numerical repairs
-evaluate the inherited default-conditioned equations on their actual support
-and reject undefined conditioning or unverified equilibria.
+\code{MergerDebt/R/Debt-methods.R} (SHA \code{ea727430}). Numerical repairs evaluate
+the inherited default-conditioned equations on their actual support and
+reject undefined conditioning or unverified equilibria.
 }
 \details{
 Per \code{design/ARCHITECTURE.md}: limited liability lives in the demand/share
 layer via the \code{s0Focal} default-threshold (profit = debt boundary),
-reshaping conditional logit shares through partial-Beta integrals. The
+reshaping conditional logit shares through partial-Beta integrals. This
 inherited economic specification remains unchanged; zero-survival regimes
 have no defined conditional shares and produce a structured error.
 

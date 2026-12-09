@@ -241,8 +241,10 @@ logit.debt <- function(prices, shares, margins,
 #' Construct a `FinancialFit`-compatible debt fit
 #'
 #' Calibrate the debt/limited-liability model and solve the supplied post-merger
-#' scenario. The returned `DebtFit` stores the inner `LogitDebt` model in `@model`
-#' and can be passed to `simulate()` for a single fitted-state scenario. This is
+#' scenario. Compare the two states by passing the returned `DebtFit` to
+#' [antitrust::calcPrices()], [antitrust::calcShares()], [antitrust::calcMC()]
+#' or [antitrust::calcMargins()]. Pass the fit to [antitrust::simulate()]
+#' to change the proposed ownership or debt and solve again. This is
 #' a separate constructor route from antitrust's `calibrate()`/`specify()` registry.
 #'
 #' For payment units, prices and default/survival interpretation, read

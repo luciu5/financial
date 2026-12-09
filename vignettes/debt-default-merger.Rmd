@@ -35,8 +35,8 @@ fit <- financial::debt_fit(
 result <- antitrust::simulate(fit)
 price_table <- data.frame(
   product = 1:3,
-  pre = antitrust::calcPrices(result@model, preMerger = TRUE),
-  post = antitrust::calcPrices(result@model, preMerger = FALSE)
+  pre = antitrust::calcPrices(result, preMerger = TRUE),
+  post = antitrust::calcPrices(result, preMerger = FALSE)
 )
 price_table$change <- price_table$post - price_table$pre
 knitr::kable(price_table, digits = 4,
@@ -46,9 +46,10 @@ knitr::kable(price_table, digits = 4,
 `debt_fit()` calibrates the model **and solves the supplied post ownership**.
 `simulate(fit)` re-solves that stored scenario; it is not a second acquisition.
 To study a different single-step scenario, pass a new `ownerPost` and, if needed,
-`debtPost` to `simulate()` using the originating fit. The legacy constructor
-`logit.debt()` instead returns the inner `LogitDebt` model directly. Here
-`fit@model` holds that model and `fit` is the lifecycle wrapper.
+`debtPost` to `simulate()` using the originating fit. Both `debt_fit()` and `simulate()` return a `DebtFit`.
+For either fit, `preMerger = TRUE` selects the original market and
+`preMerger = FALSE` selects its proposed scenario. The same distinction
+applies to `calcShares()`, `calcMC()` and `calcMargins()`.
 
 Read price changes as levels in the same currency as the input price; divide by
 the pre price for a proportional change. Do not interpret the merger as a change

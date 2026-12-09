@@ -5,20 +5,15 @@
 \alias{DebtFit-class}
 \title{A FinancialFit-compatible wrapper for the debt / limited-liability family}
 \description{
-\code{DebtFit} is the concrete \code{FinancialFit} subclass for the debt model
-family (see \code{design/ARCHITECTURE.md}'s "Fit / lifecycle contract"). It
-does not multiply-inherit from \code{Logit}/\code{Bertrand}/\code{Antitrust}: instead it
-follows the SAME composition pattern \code{antitrust} itself uses for
-\code{AntitrustFit} (which holds a legacy \code{Logit}/\code{Bertrand}/... S4 object in
-its inherited \code{model} slot rather than deriving from it). \code{DebtFit@model}
-holds the calibrated \code{LogitDebt} legacy result object; \code{DebtFit}
-contributes no additional slots of its own beyond what \code{StructuralFit}
-(via \code{FinancialFit}) already provides (\code{spec}, \code{model}, \code{parameters},
-\code{observed}, \code{diagnostics}).
+A \code{DebtFit} stores the pre-merger market and the equilibrium under the
+ownership and debt specified for the proposed merger. Use
+\code{\link[antitrust:calcPrices]{antitrust::calcPrices()}}, \code{\link[antitrust:calcShares]{antitrust::calcShares()}}, \code{\link[antitrust:calcMC]{antitrust::calcMC()}}
+and \code{\link[antitrust:calcMargins]{antitrust::calcMargins()}} directly on the fit. The default selects
+the pre-merger state. Supply \code{preMerger = FALSE} to examine what changes
+when the proposed owners take on the specified payment obligations.
 }
 \details{
-See \code{\link[=debt_fit]{debt_fit()}} for the constructor, and the roxygen note on
-\verb{design-question: LogitDebt multiple inheritance} (in this file's source)
-for why composition was chosen over multiple inheritance, even though
-multiple inheritance was verified to be mechanically possible.
+\code{\link[=debt_fit]{debt_fit()}} constructs the fit. Its \code{model} slot holds the underlying
+\code{LogitDebt} model and its \code{diagnostics} slot holds the fit diagnostics.
+To solve another ownership or debt scenario, use \code{\link[antitrust:simulate]{antitrust::simulate()}}.
 }

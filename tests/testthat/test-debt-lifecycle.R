@@ -90,6 +90,27 @@ test_that("simulate(DebtFit) recomputes post-merger prices and emits uncertainty
         unname(-ud$delta_default_prob[c("1", "3")]), tolerance = 1e-12)
 })
 
+test_that("debt fit readers retain both ownership states and default conditioning", {
+    set.seed(1)
+    fit <- do.call(debt_fit, .mk_debt_args())
+    expect_equal(calcPrices(fit), calcPrices(fit@model, preMerger = TRUE))
+    result <- simulate(fit)
+    for (pre in c(TRUE, FALSE)) {
+        expect_equal(calcPrices(result, pre), calcPrices(result@model, pre))
+        expect_equal(calcShares(result, pre, revenue = TRUE, insideOnly = TRUE),
+                     calcShares(result@model, pre, revenue = TRUE, insideOnly = TRUE))
+        expect_equal(calcMC(result, pre), calcMC(result@model, pre))
+        expect_equal(calcMargins(result, pre, level = TRUE),
+                     calcMargins(result@model, pre, level = TRUE))
+    }
+    # The threshold matrix has one column per surviving firm. Reading the
+    # pre-merger state twice would conceal the transfer of firm 2's debt.
+    expect_identical(colnames(calcShares(result, TRUE, outSideOnly = TRUE)),
+                     c("1", "2", "3"))
+    expect_identical(colnames(calcShares(result, FALSE, outSideOnly = TRUE)),
+                     c("1", "3"))
+})
+
 test_that("simulate_steps() and respecify() fail loudly on DebtFit (default-reject)", {
     set.seed(1)
     df <- do.call(debt_fit, .mk_debt_args())

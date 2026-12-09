@@ -165,21 +165,16 @@ setClass(
 
 #' A FinancialFit-compatible wrapper for the debt / limited-liability family
 #'
-#' `DebtFit` is the concrete `FinancialFit` subclass for the debt model
-#' family (see `design/ARCHITECTURE.md`'s "Fit / lifecycle contract"). It
-#' does not multiply-inherit from `Logit`/`Bertrand`/`Antitrust`: instead it
-#' follows the SAME composition pattern `antitrust` itself uses for
-#' `AntitrustFit` (which holds a legacy `Logit`/`Bertrand`/... S4 object in
-#' its inherited `model` slot rather than deriving from it). `DebtFit@model`
-#' holds the calibrated `LogitDebt` legacy result object; `DebtFit`
-#' contributes no additional slots of its own beyond what `StructuralFit`
-#' (via `FinancialFit`) already provides (`spec`, `model`, `parameters`,
-#' `observed`, `diagnostics`).
+#' A `DebtFit` stores the pre-merger market and the equilibrium under the
+#' ownership and debt specified for the proposed merger. Use
+#' [antitrust::calcPrices()], [antitrust::calcShares()], [antitrust::calcMC()]
+#' and [antitrust::calcMargins()] directly on the fit. The default selects
+#' the pre-merger state. Supply `preMerger = FALSE` to examine what changes
+#' when the proposed owners take on the specified payment obligations.
 #'
-#' See [debt_fit()] for the constructor, and the roxygen note on
-#' `design-question: LogitDebt multiple inheritance` (in this file's source)
-#' for why composition was chosen over multiple inheritance, even though
-#' multiple inheritance was verified to be mechanically possible.
+#' [debt_fit()] constructs the fit. Its `model` slot holds the underlying
+#' `LogitDebt` model and its `diagnostics` slot holds the fit diagnostics.
+#' To solve another ownership or debt scenario, use [antitrust::simulate()].
 #'
 #' @name DebtFit-class
 #' @aliases DebtFit-class

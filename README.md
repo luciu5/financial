@@ -41,12 +41,12 @@ debt <- logit.debt(
   ownerPre = c("1", "2", "3"), ownerPost = c("1", "1", "3"),
   debtPre = c(.5, .5, .5), mktSize = 1, density = "beta"
 )
-stopifnot(all(is.finite(debt@pricePost)))
-debt@pricePost
+calcPrices(debt, preMerger = FALSE)
 ```
 
-Use `debt_fit()` with the same inputs for a structural-fit wrapper, then
-`simulate()` to obtain default-probability and survival-mass changes in
+Use `debt_fit()` with the same inputs to obtain a fit containing both
+equilibria. The same price, share, margin and marginal cost methods take
+the fit directly. Use `simulate()` to obtain default-probability and survival-mass changes in
 `fit@diagnostics$uncertainty_delta`.
 
 ### A bank merger from point estimates

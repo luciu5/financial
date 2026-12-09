@@ -1,4 +1,4 @@
-#' Equilibrium methods for the `LogitDebt` class
+#' Prices, shares, costs and margins under limited liability
 #'
 #' `calcShares`, `calcSlopes`, `calcPrices`, `calcMC`, `calcMargins` methods
 #' for the `LogitDebt` class, migrated from
@@ -19,7 +19,9 @@
 #' underflow in ratios of Beta functions.
 #'
 #' @name LogitDebt-methods
-#' @param object an instance of class `LogitDebt`.
+#' @param object A `LogitDebt` model or the `DebtFit` returned by [debt_fit()]
+#'   or [antitrust::simulate()]. Both contain the pre- and post-merger states.
+#'   Demand calibration with `calcSlopes()` takes a `LogitDebt` model.
 #' @param preMerger when `TRUE`, computes equilibrium prices/shares/margins
 #'   under the pre-merger regime. When `FALSE`, calculates the post-merger
 #'   equivalent. Default is `TRUE`.
@@ -603,3 +605,29 @@ setMethod(
         return(margins)
     }
 )
+
+#' @rdname LogitDebt-methods
+#' @export
+setMethod("calcPrices", "DebtFit", function(object, preMerger = TRUE, isMax = FALSE, ...) {
+    calcPrices(object@model, preMerger = preMerger, isMax = isMax, ...)
+})
+
+#' @rdname LogitDebt-methods
+#' @export
+setMethod("calcShares", "DebtFit", function(object, preMerger = TRUE, revenue = FALSE,
+                                            insideOnly = FALSE, outSideOnly = FALSE) {
+    calcShares(object@model, preMerger = preMerger, revenue = revenue,
+               insideOnly = insideOnly, outSideOnly = outSideOnly)
+})
+
+#' @rdname LogitDebt-methods
+#' @export
+setMethod("calcMC", "DebtFit", function(object, preMerger = TRUE) {
+    calcMC(object@model, preMerger = preMerger)
+})
+
+#' @rdname LogitDebt-methods
+#' @export
+setMethod("calcMargins", "DebtFit", function(object, preMerger = TRUE, level = FALSE) {
+    calcMargins(object@model, preMerger = preMerger, level = level)
+})

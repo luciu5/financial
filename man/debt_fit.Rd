@@ -17,8 +17,10 @@ pre-merger inputs.
 }
 \description{
 Calibrate the debt/limited-liability model and solve the supplied post-merger
-scenario. The returned \code{DebtFit} stores the inner \code{LogitDebt} model in \verb{@model}
-and can be passed to \code{simulate()} for a single fitted-state scenario. This is
+scenario. Compare the two states by passing the returned \code{DebtFit} to
+\code{\link[antitrust:calcPrices]{antitrust::calcPrices()}}, \code{\link[antitrust:calcShares]{antitrust::calcShares()}}, \code{\link[antitrust:calcMC]{antitrust::calcMC()}}
+or \code{\link[antitrust:calcMargins]{antitrust::calcMargins()}}. Pass the fit to \code{\link[antitrust:simulate]{antitrust::simulate()}}
+to change the proposed ownership or debt and solve again. This is
 a separate constructor route from antitrust's \code{calibrate()}/\code{specify()} registry.
 }
 \details{

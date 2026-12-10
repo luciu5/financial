@@ -6,6 +6,8 @@ supported operations. Install antitrust 0.99.43 or newer and the dependencies
 listed in DESCRIPTION, including cubature, before installing this package.
 
 
+[Release notes](NEWS.md) · [Report a bug](https://github.com/luciu5/financial/issues/new?template=bug_report.yml)
+
 ## Install and run
 
 ```r

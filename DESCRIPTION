@@ -2,6 +2,8 @@ Package: financial
 Type: Package
 Title: Financial-Structure Extensions for Merger Simulation
 Version: 0.1.0
+URL: https://github.com/luciu5/financial
+BugReports: https://github.com/luciu5/financial/issues
 Date: 2026-11-01
 Authors@R: c(person("Charles", "Taragin", email = "ctaragin+antitrustr@gmail.com",
                   role = c("aut", "cre")))

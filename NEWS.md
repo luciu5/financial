@@ -1,3 +1,7 @@
+# financial 0.2.0.9001
+
+- Add `compare()` for final predictions and within-model counterfactual changes.
+
 # financial 0.2.0
 
 - Add model discovery and shared construction through antitrust 1.0.1.

@@ -54,3 +54,8 @@ export(calibrate_model, specify_model, checkEquilibrium)
 S3method(calibrate_model,financial_model_spec)
 S3method(specify_model,financial_model_spec)
 exportMethods(checkEquilibrium)
+
+export(compare)
+importFrom(antitrust,compare)
+importFrom(antitrust,comparison_data)
+exportMethods(comparison_data)

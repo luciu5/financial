@@ -7,13 +7,12 @@
 #'   firm-level debt reshapes conditional demand shares through an
 #'   outside-share default threshold.
 #' - A **bank liquidity / stability** module (migrated from the `stability`
-#'   analysis project): an endogenous marginal-cost shifter driven by
-#'   liquidity stress and a pooled post-merger liquidity distribution.
+#'   analysis project): banks choose loan and deposit rates under common
+#' ownership with separate or pooled treasuries.
 #'
-#' `financial` depends only on `antitrust`. It does not depend on, or share
-#' code with, any other sibling package. It ships its own constructors
-#' (`debt_fit()`, `bank_fit()`) and its own small model registry rather than
-#' reusing antitrust's internal `calibrate()`/`specify()` registry.
+#' Use financial::model_spec() with antitrust::calibrate_model() for debt
+#' or antitrust::specify_model() for banks. Inspect a simulated fit with
+#' financial_results() and checkEquilibrium().
 #'
 #' Choose a task guide with `vignette("debt-default-merger", package = "financial")`
 #' or `vignette("bank-liquidity-merger", package = "financial")` in a source

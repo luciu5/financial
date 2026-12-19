@@ -116,11 +116,16 @@ bank_fit <- function(parameters,data,draw_ids=NULL,storage=c("cached","compact")
 #' @export
 setMethod("simulate","BankFit",function(object,ownerPost=NULL,mc.cores=1L,...,
               pair=NULL,county=FALSE,exposure=.5,min_volume=1e9,history=NULL) {
+  if (...length()) stop("Unexpected bank simulation arguments.")
   inputs <- object@observed
   labels <- inputs$labels
   if (!is.null(ownerPost)) {
     if (!is.null(pair)) stop("Supply only one of pair and ownerPost.")
-    if (!is.null(names(ownerPost))) ownerPost <- ownerPost[labels]
+    if (!is.null(names(ownerPost))) {
+      if (anyDuplicated(names(ownerPost)) || !setequal(names(ownerPost),labels))
+        stop("Name ownerPost once for each bank in the sample.")
+      ownerPost <- ownerPost[labels]
+    }
     if (length(ownerPost)!=length(labels) || anyNA(ownerPost)) stop("Invalid ownerPost.")
     merged <- duplicated(ownerPost) | duplicated(ownerPost,fromLast=TRUE)
     pair <- labels[merged]
@@ -154,6 +159,7 @@ setMethod("simulate","BankFit",function(object,ownerPost=NULL,mc.cores=1L,...,
     message=vapply(draws[!ok],conditionMessage,character(1)))
   object@diagnostics$status <- if(all(ok)) "completed" else if(any(ok)) "partial" else "failed"
   object@diagnostics$counterfactual <- NULL
+  object@diagnostics$representative_draw <- NULL
   object@model <- NULL
   if (!all(ok)) warning(sum(!ok)," of ",n," bank draws failed.")
   if (!any(ok)) return(object)

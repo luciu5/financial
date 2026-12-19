@@ -2,7 +2,7 @@
 
 Financial merger models extend the structural-fit lifecycle in antitrust.
 The debt and bank-liquidity families have distinct economic equations and
-supported operations. Install antitrust 0.99.43 or newer and the dependencies
+supported operations. Install antitrust 1.0.1 or newer and the dependencies
 listed in DESCRIPTION, including cubature, before installing this package.
 
 
@@ -14,6 +14,7 @@ listed in DESCRIPTION, including cubature, before installing this package.
 source("https://raw.githubusercontent.com/luciu5/competitiontoolbox/master/tools/install_iovrse.R")
 install_iovrse(packages = "financial")
 library(financial)
+financial::supportedModels()
 ```
 
 The public installer includes compatible antitrust and ordinary dependencies.
@@ -37,19 +38,20 @@ lifecycle tests; the historical multi-market low-beta example remains diagnostic
 evidence rather than the advertised starting point.
 
 ```r
-debt <- logit.debt(
+fit <- antitrust::calibrate_model(financial::model_spec("debt"),
   prices = c(10, 10, 10), shares = c(.3, .3, .4),
   margins = c(.5, .5, .5),
-  ownerPre = c("1", "2", "3"), ownerPost = c("1", "1", "3"),
+  ownerPre = c("1", "2", "3"),
   debtPre = c(.5, .5, .5), mktSize = 1, density = "beta"
 )
-stopifnot(all(is.finite(debt@pricePost)))
-debt@pricePost
+debt <- antitrust::simulate(fit, ownerPost = c("1", "1", "3"))
+antitrust::checkEquilibrium(debt)
+financial_results(debt)$prices
+financial_results(debt)$uncertainty_delta
 ```
 
-Use `debt_fit()` with the same inputs for a structural-fit wrapper, then
-`simulate()` to obtain default-probability and survival-mass changes in
-`fit@diagnostics$uncertainty_delta`.
+The calibration uses pre-merger ownership as the baseline. Each call to
+`simulate()` can compare another ownership or payment scenario with that baseline.
 
 ### A bank merger from point estimates
 
@@ -82,10 +84,13 @@ parameters <- c(
   alpha_out_L = -1.7, alpha_out_D = -1.7,
   log_phi_bar_L = log(15), log_phi_bar_D = log(15), gamma_kappa = 0
 )
-bank <- bank_fit(parameters, data)
+bank <- antitrust::specify_model(financial::model_spec("bank"),
+                                 parameters = parameters, data = data)
 merger <- simulate(bank, ownerPost = c(A = "AB", B = "AB", C = "C"))
-merger@diagnostics$counterfactual$draws$rates
-merger@diagnostics$counterfactual$draws$comparison
+antitrust::checkEquilibrium(merger)
+tables <- financial::financial_results(merger)$draws
+tables$rates
+tables$comparison
 ```
 
 The counterfactual reports competition-only and pooled-liquidity rates, plus

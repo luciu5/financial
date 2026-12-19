@@ -79,9 +79,9 @@ actual <- unname(as.character(utils::packageVersion("antitrust")))
 stopifnot(identical(actual, expected),
           all(c("StructuralFit", "Antitrust", "CounterfactualPath") %in%
               methods::getClasses(where = asNamespace("antitrust"))))
-if (args[[2L]] %in% c("true", "1")) {
-  stopifnot(utils::packageVersion("antitrust") >= "0.99.43")
-}
+stopifnot(utils::packageVersion("antitrust") >= "1.0.1",
+          all(c("calibrate_model", "specify_model", "checkEquilibrium") %in%
+              getNamespaceExports("antitrust")))
 cat("antitrust installed version:", actual, "\n")
 RSCRIPT
 

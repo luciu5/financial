@@ -13,8 +13,8 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 How do a merger's competition effect and liquidity pooling affect loan and deposit
 rates? This guide constructs a `BankFit` from supplied point estimates and reports
-both components. It needs `financial` 0.1.0, compatible `antitrust` (at least
-0.99.43), and ordinary dependencies including `cubature`. No estimation, CmdStan
+both components. It needs `financial` 0.2.0, compatible `antitrust` (at least
+1.0.1), and ordinary dependencies including `cubature`. No estimation, CmdStan
 installation or posterior artifact is required. The numbers supplied below are
 teaching parameters, not estimates from real bank data.
 
@@ -49,15 +49,22 @@ parameters <- c(
   alpha_out_L = -1.7, alpha_out_D = -1.7,
   log_phi_bar_L = log(15), log_phi_bar_D = log(15), gamma_kappa = 0
 )
-bank <- financial::bank_fit(parameters, data)
+bank <- antitrust::specify_model(financial::model_spec("bank"),
+                                 parameters = parameters, data = data)
 merger <- antitrust::simulate(bank, ownerPost = c(A = "AB", B = "AB", C = "C"))
 ```
 
 The two banks price jointly in both experiments. In the competition-only scenario each treasury retains its buffer and pays its own rate-dependent shortfall cost. Full pooling combines their pressure, assets, buffers and state-contingent volumes. Curvature is asset weighted. Each state uses the same participation shocks as rates change.
 
 ```{r results}
-merger@diagnostics$counterfactual$draws$rates
-merger@diagnostics$counterfactual$draws$comparison
+antitrust::checkEquilibrium(merger)
+tables <- financial::financial_results(merger)$draws
+tables$rates
+tables$comparison
 ```
 
-The rate table reports percentage points. Annual treasury savings are available at observed rates and after repricing, in dollars and basis points of combined assets. For the paper's selected-year inputs use `bank_fit(parameters, stan_data, panel = panel)` and `simulate(fit, pair = c(buyer_tophold, target_tophold))`. Set `county = TRUE` for county pricing. Supply prior-year innovations through `history` for the historical dependence sensitivity.
+Common ownership lets the buyer recapture some business lost to the target
+when rates change. The competition-only scenario keeps their treasuries
+separate. Comparing it with the full merger isolates the additional effect
+of pooling liquidity. The rate table reports percentage points. A change
+of 0.01 percentage points equals one basis point. Annual treasury savings are available at observed rates and after repricing, in dollars and basis points of combined assets. For the paper's selected-year inputs use `bank_fit(parameters, stan_data, panel = panel)` and `simulate(fit, pair = c(buyer_tophold, target_tophold))`. Set `county = TRUE` for county pricing. Supply prior-year innovations through `history` for the historical dependence sensitivity.

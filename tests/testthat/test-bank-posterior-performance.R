@@ -13,7 +13,10 @@ test_that("selected draws preserve identity and agree across cache and worker mo
   v$gamma_kappa[1] <- NA_real_
   fit <- bank_fit(v,d)
   expect_warning(z <- simulate(fit,pair=c("A","B")),"failed")
-  expect_equal(z@diagnostics$status,"partial")
+  expect_equal(financial_results(z)$status,"partial")
+  checks <- antitrust::checkEquilibrium(z)
+  expect_equal(checks$product[checks$status == "fail"], "draw 1")
+  expect_equal(sum(checks$status == "pass"), 4)
   expect_equal(z@diagnostics$failures$.draw,11)
   expect_equal(z@diagnostics$representative_draw,2)
 })

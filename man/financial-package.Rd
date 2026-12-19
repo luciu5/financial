@@ -15,14 +15,13 @@ the \code{antitrust} structural-fit contract:
 firm-level debt reshapes conditional demand shares through an
 outside-share default threshold.
 \item A \strong{bank liquidity / stability} module (migrated from the \code{stability}
-analysis project): an endogenous marginal-cost shifter driven by
-liquidity stress and a pooled post-merger liquidity distribution.
+analysis project): banks choose loan and deposit rates under common
+ownership with separate or pooled treasuries.
 }
 
-\code{financial} depends only on \code{antitrust}. It does not depend on, or share
-code with, any other sibling package. It ships its own constructors
-(\code{debt_fit()}, \code{bank_fit()}) and its own small model registry rather than
-reusing antitrust's internal \code{calibrate()}/\code{specify()} registry.
+Use financial::model_spec() with antitrust::calibrate_model() for debt
+or antitrust::specify_model() for banks. Inspect a simulated fit with
+financial_results() and checkEquilibrium().
 
 Choose a task guide with \code{vignette("debt-default-merger", package = "financial")}
 or \code{vignette("bank-liquidity-merger", package = "financial")} in a source

@@ -377,6 +377,12 @@ NULL
 setMethod("simulate", "DebtFit", function(object, ownerPost = NULL, debtPost = NULL, ...) {
     model <- object@model
 
+    n <- length(model@pricePre)
+    if (!is.null(ownerPost) && (length(ownerPost) != n || anyNA(ownerPost)))
+        stop("Supply one ownerPost per product.")
+    if (!is.null(debtPost) && (!is.numeric(debtPost) || length(debtPost) != n ||
+                              any(!is.finite(debtPost))))
+        stop("Supply one finite debtPost per product.")
     if (!is.null(ownerPost)) model@ownerPost <- as.character(ownerPost)
     if (!is.null(debtPost)) model@debtPost <- as.numeric(debtPost)
 

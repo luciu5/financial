@@ -1,3 +1,9 @@
+# financial 0.2.0.9002
+
+- Report the instrument in bank rate tables. `compare()` now separates loan
+  and deposit rates even if the product labels change. Saved fits with the
+  original four labels remain supported.
+
 # financial 0.2.0.9001
 
 - Add `compare()` for final predictions and within-model counterfactual changes.

@@ -72,16 +72,19 @@ export R_LIBS_USER="$financial_library_paths"
 } > "$BUILD_ROOT/provenance.txt"
 
 R CMD INSTALL --library="$BUILD_ROOT/lib" "$BUILD_ROOT/antitrust"
-Rscript --vanilla - "$BUILD_ROOT/antitrust" "$RELEASE_CERTIFICATION" <<'RSCRIPT'
+Rscript --vanilla - "$BUILD_ROOT/antitrust" "$FINANCIAL_DIR/DESCRIPTION" <<'RSCRIPT'
 args <- commandArgs(trailingOnly = TRUE)
 expected <- unname(read.dcf(file.path(args[[1L]], "DESCRIPTION"))[1L, "Version"])
 actual <- unname(as.character(utils::packageVersion("antitrust")))
 stopifnot(identical(actual, expected),
           all(c("StructuralFit", "Antitrust", "CounterfactualPath") %in%
               methods::getClasses(where = asNamespace("antitrust"))))
-stopifnot(utils::packageVersion("antitrust") >= "1.0.1",
-          all(c("calibrate_model", "specify_model", "checkEquilibrium") %in%
-              getNamespaceExports("antitrust")))
+depends <- read.dcf(args[[2L]])[1L, "Depends"]
+minimum <- regmatches(depends, regexec("antitrust *[(] *>= *([0-9.]+) *[)]", depends))[[1L]]
+required <- c("calibrate_model", "specify_model", "checkEquilibrium", "compare",
+              "comparison_data", "comparison_state")
+stopifnot(length(minimum) == 2L, utils::packageVersion("antitrust") >= minimum[2L],
+          all(required %in% getNamespaceExports("antitrust")))
 cat("antitrust installed version:", actual, "\n")
 RSCRIPT
 

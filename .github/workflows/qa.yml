@@ -83,6 +83,7 @@ jobs:
           fi
 
       - uses: actions/checkout@v4
+        id: antitrust-checkout
         with:
           repository: luciu5/antitrust
           ref: ${{ steps.antitrust-ref.outputs.antitrust_ref }}
@@ -109,6 +110,16 @@ jobs:
         env:
           FINANCIAL_OUTPUT_DIR: ${{ runner.temp }}/financial-check
         run: bash ci/build-check.sh "$RUNNER_TEMP/financial-dependencies/antitrust"
+      - name: Verify the installed antitrust build and comparison API
+        uses: oligopod/ioverse/.github/actions/verify-dependency@7bf724fdcb82620c3696a794c95bbbb519dfb4b6
+        env:
+          R_LIBS: ${{ runner.temp }}/financial-check/lib
+        with:
+          package: antitrust
+          description: DESCRIPTION
+          source: ${{ runner.temp }}/financial-dependencies/antitrust
+          sha: ${{ steps.antitrust-checkout.outputs.commit }}
+          exports: calibrate_model,specify_model,checkEquilibrium,compare,comparison_data,comparison_state
       - uses: actions/upload-artifact@v4
         if: always()
         with:

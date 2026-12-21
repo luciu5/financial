@@ -17,7 +17,7 @@ test_that("debt_fit() builds a valid DebtFit that extends FinancialFit", {
     set.seed(1)
     df <- do.call(debt_fit, .mk_debt_args())
     expect_s4_class(df, "DebtFit")
-    expect_equal(compare(df, market = FALSE, outcomes = "price")$post,
+    expect_equal(antitrust::compare(df, market = FALSE, outcomes = "price")$post,
                  unname(df@model@pricePost))
     expect_true(is(df, "FinancialFit"))
     expect_true(is(df, "StructuralFit"))

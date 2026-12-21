@@ -1,5 +1,8 @@
 # `financial` package — final deliverable
 
+> This is the historical migration report. For current installation and release checks,
+> see the [package README](../README.md).
+
 Migration of two legacy model families (`mergersdebt`, `stability`) into a new `antitrust`
 sibling package, per the frozen architecture in `design/ARCHITECTURE.md`.
 
@@ -15,7 +18,7 @@ sibling package, per the frozen architecture in `design/ARCHITECTURE.md`.
 `0c32b9826f31eed380674976972319487d072833` (refactor branch). This is `24caac92a6c8ad4dc1d3d754c4c26a...`
 (the original audit target) **plus one commit** made during this migration: "Export Antitrust virtual
 base class for sibling reuse" — the single approved antitrust-side change (§7). Pinned in
-`ci/PINNED_SHAS`; installed in an isolated project-local library (`.Rlib/`), not the global
+[archived pins](archive/PINNED_SHAS); installed in an isolated project-local library (`.Rlib/`), not the global
 antitrust 0.99.35 (master), which lacks the refactor API entirely.
 
 ## 3. Economic model inventory
@@ -113,7 +116,7 @@ unaffected — `Antitrust` was already the base of every exported concrete class
 
 ## 10. CI results
 
-`ci/build-check.sh` + `ci/PINNED_SHAS`: installs the pinned antitrust SHA into an isolated
+`ci/build-check.sh` + [archived pins](archive/PINNED_SHAS): installs the pinned antitrust SHA into an isolated
 library, verifies the contract surface (classes + generics the package depends on), builds
 `financial`, and runs `R CMD check`. Executed end-to-end from scratch: **Status: OK** (0
 WARNING / 0 NOTE / 0 ERROR), "CI PASSED against pinned antitrust 0c32b982...".
@@ -122,7 +125,7 @@ WARNING / 0 NOTE / 0 ERROR), "CI PASSED against pinned antitrust 0c32b982...".
 
 None outstanding. (One blocker arose and was resolved mid-migration: the globally-installed
 antitrust was master 0.99.35, missing the entire refactor API — resolved by installing the pinned
-refactor SHA into a project-local library, documented in `design/DEPENDENCY-ENV.md`.)
+refactor SHA into a project-local library, documented in [archived environment](archive/DEPENDENCY-ENV.md).)
 
 ## 12. Nonblockers
 

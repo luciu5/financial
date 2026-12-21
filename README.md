@@ -105,6 +105,8 @@ tables$rates
 tables$comparison
 ```
 
+The `Instrument` column of `tables$rates` identifies Loans and Deposits independently
+of the product labels. `compare(merger, outcomes = "price")` reports each market separately.
 The counterfactual reports competition-only and pooled-liquidity rates, plus
 their difference. See `?bank_fit` and `?simulate` for the input and output
 contracts. The independent bank economic tests verify ownership-adjusted FOCs;

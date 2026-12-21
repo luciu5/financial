@@ -19,4 +19,7 @@ test_that("selected draws preserve identity and agree across cache and worker mo
   expect_equal(sum(checks$status == "pass"), 4)
   expect_equal(z@diagnostics$failures$.draw,11)
   expect_equal(z@diagnostics$representative_draw,2)
+  comparison <- antitrust::compare(z, outcomes = "price", reference = "final")
+  expect_setequal(comparison$market, c("Loans", "Deposits"))
+  expect_true(all(comparison$n_requested == 3L & comparison$n_valid == 2L))
 })

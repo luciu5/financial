@@ -11,19 +11,20 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-This guide produces prices and default-risk comparisons for one small debt-financed
-merger. It needs `financial` 0.2.0 and compatible `antitrust` (at least 1.0.1),
-including the ordinary `cubature` dependency. It does no Bayesian estimation and
-needs no CmdStan installation. Install the package before running these chunks;
-installation is not part of the calculation.
+Two firms each owe the same payment. If one buys the other and takes
+on both obligations, how do prices and default probabilities change?
+Under limited liability, the merged firm can use profits from both
+products to meet its payments. We hold each product's contribution to
+debt payments fixed and compare the outcomes with separate ownership.
+
+You need `financial` 0.2.0, compatible `antitrust` (at least 1.0.1)
+and their dependencies, including `cubature`. This example requires
+no Bayesian estimation or CmdStan installation.
 
 ## Fit and re-solve the small market
 
-The three products initially have separate owners. Owner `"1"` buys product 2;
-the product-row payment contributions are unchanged. All margins are finite and
-expressed as proportions of price. This is the valid single-market example used
-by the package's debt lifecycle tests, rather than a historical multi-market
-diagnostic fixture.
+The three products initially have separate owners. Owner `"1"` buys
+product 2. All margins are finite and expressed as proportions of price.
 
 ```{r debt-fit}
 fit <- antitrust::calibrate_model(financial::model_spec("debt"),

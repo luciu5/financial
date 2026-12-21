@@ -9,7 +9,7 @@ Authors@R: c(person("Charles", "Taragin", email = "ctaragin+antitrustr@gmail.com
                   role = c("aut", "cre")))
 Maintainer: Charles Taragin <ctaragin+antitrustr@gmail.com>
 Depends: R (>= 4.0), antitrust (>= 1.0.1.9001)
-Remotes: luciu5/antitrust@72f6e8fe71995392ebd49f6ce1afc08dcc81226c
+Remotes: luciu5/antitrust@66d2331a347dd0217066a2b5b50b901479285801
 Imports: methods, BB, nleqslv, cubature, numDeriv, stats, dplyr (>= 1.0.0)
 Suggests: testthat (>= 3.0.0), posterior, cmdstanr, knitr, rmarkdown
 Encoding: UTF-8

@@ -305,70 +305,25 @@ debt_fit <- function(...) {
 #' @rdname DebtFit-lifecycle
 NULL
 
-#' Debt-module counterfactual uncertainty deltas
-#'
-#' Computes, per firm, how a merger changes the uncertainty the firm faces --
-#' the debt-module counterpart to the bank module's `uncertainty_delta` output
-#' (`design/ARCHITECTURE.md`, "Counterfactual uncertainty response",
-#' exposure-only path). The Beta outside-share law (`shareOutParm`) is held
-#' fixed; the merger moves each firm's default threshold via ownership pooling
-#' and `debtPost`.
-#'
-#' The threshold `s0Focal` is the outside-share level at or above which the
-#' firm's profit falls short of its debt (from `s0Focal = 1 - debt/profit` in
-#' the single-market case, generalized across markets in
-#' `calcShares(outSideOnly = TRUE)`). Under the calibrated Beta with shape
-#' parameters `shareOutParm`, the firm defaults when the realized outside share
-#' exceeds the threshold, so:
-#'   - default probability     = `beta_tail_prob(s0Focal)`  (P(u > s0Focal))
-#'   - survival-weighted profit = per-firm conditional profit weighted by the
-#'     lower partial Beta mass `beta_lower_prob(s0Focal)` (the survival region).
-#' Deltas are post-merger minus pre-merger. A negative `delta_default_prob`
-#' is the debt/insurance effect (merger raises pooled profit -> raises the
-#' survival threshold -> lowers default risk).
-#'
-#' @keywords internal
-#' @noRd
+# Compare the probability of insolvency under the same outside-share law.
+# A firm absent from one ownership structure has no risk for that stage.
 .debt_uncertainty_delta <- function(model) {
-    sp <- model@shareOutParm
-    ## Uncalibrated / degenerate Beta (e.g. uniform with NA/1,1): still report,
-    ## using whatever shareOutParm the fit carries.
-    s1 <- sp[1]
-    s2 <- sp[2]
-
-    thresh <- function(pre) {
-        ## SharesOutInt: nMarkets x nFirms outside-share thresholds. Collapse to
-        ## one threshold per firm (focal-market row) for the summary delta.
-        so <- calcShares(model, preMerger = pre, outSideOnly = TRUE)
-        so <- as.matrix(so)
-        foc <- model@focal
-        stats::setNames(as.numeric(so[foc, ]), colnames(so))
+    pre <- .debt_shares(model, TRUE, risk = TRUE)
+    post <- .debt_shares(model, FALSE, risk = TRUE)
+    firms <- union(colnames(pre), colnames(post))
+    aligned <- function(x, field) {
+        stats::setNames(x[field, match(firms, colnames(x))], firms)
     }
-
-    s0_pre <- thresh(TRUE)
-    s0_post <- thresh(FALSE)
-
-    ## Align on the union of firm labels present pre/post (post may re-label
-    ## merging firms to a common owner id).
-    default_prob <- function(s0) beta_tail_prob(s0, s1, s2)
-    survival_mass <- function(s0) beta_lower_prob(s0, s1, s2)
-
-    firms <- union(names(s0_pre), names(s0_post))
-    pick <- function(v, f) if (f %in% names(v)) v[[f]] else NA_real_
-
-    dp_pre <- vapply(firms, function(f) default_prob(pick(s0_pre, f)), numeric(1))
-    dp_post <- vapply(firms, function(f) default_prob(pick(s0_post, f)), numeric(1))
-    sv_pre <- vapply(firms, function(f) survival_mass(pick(s0_pre, f)), numeric(1))
-    sv_post <- vapply(firms, function(f) survival_mass(pick(s0_post, f)), numeric(1))
-
+    before <- aligned(pre, "default")
+    after <- aligned(post, "default")
     list(
         firm = firms,
-        threshold_pre = stats::setNames(vapply(firms, function(f) pick(s0_pre, f), numeric(1)), firms),
-        threshold_post = stats::setNames(vapply(firms, function(f) pick(s0_post, f), numeric(1)), firms),
-        default_prob_pre = stats::setNames(dp_pre, firms),
-        default_prob_post = stats::setNames(dp_post, firms),
-        delta_default_prob = stats::setNames(dp_post - dp_pre, firms),
-        delta_survival_mass = stats::setNames(sv_post - sv_pre, firms)
+        threshold_pre = aligned(pre, "threshold"),
+        threshold_post = aligned(post, "threshold"),
+        default_prob_pre = before,
+        default_prob_post = after,
+        delta_default_prob = after - before,
+        delta_survival_mass = before - after
     )
 }
 

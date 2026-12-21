@@ -98,6 +98,13 @@ knitr::kable(default_table, digits = 5,
              caption = "Probabilities and post-minus-pre probability changes.")
 ```
 
+For one market, the solvency cutoff is one minus the firm's debt divided
+by its conditional operating profit. With positive profit and no debt,
+the cutoff is one and default probability is zero. Across multiple markets,
+the model integrates the joint probability of covering the payment and
+reports `NA` for the scalar cutoff. The sales-weighted outside share from
+`calcShares(outSideOnly = TRUE)` serves a different purpose in pricing.
+
 The probability columns use the interval 0 to 1; multiply a change by 100 to
 report percentage points. A negative default change is a reduction in the
 reported default probability. The survival-mass change has the opposite sign.

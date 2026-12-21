@@ -38,9 +38,9 @@ calculates quantity shares. Default is \code{FALSE}.}
 \item{insideOnly}{when \code{TRUE}, returns the conditional (inside-good) share
 only, without reshaping by the outside-share default threshold.}
 
-\item{outSideOnly}{when \code{TRUE}, returns only the calibrated/simulated
-outside-share default threshold (\code{s0Focal}/\code{shareOutOther}) rather than
-product shares.}
+\item{outSideOnly}{when \code{TRUE}, returns each firm's sales-weighted
+outside share by market. For default probabilities use
+\code{financial_results()} on a simulated debt fit.}
 
 \item{isMax}{if \code{TRUE}, runs a numerical check (via \code{numDeriv::genD}) of
 whether the computed equilibrium price vector is a local profit

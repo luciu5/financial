@@ -1,7 +1,7 @@
 Package: financial
 Type: Package
 Title: Counterfactual Analysis of Mergers, Default Risk, and Liquidity Pooling
-Version: 0.2.0.9002
+Version: 0.2.0.9003
 URL: https://github.com/luciu5/financial
 BugReports: https://github.com/luciu5/financial/issues
 Date: 2026-12-21
@@ -9,7 +9,7 @@ Authors@R: c(person("Charles", "Taragin", email = "ctaragin+antitrustr@gmail.com
                   role = c("aut", "cre")))
 Maintainer: Charles Taragin <ctaragin+antitrustr@gmail.com>
 Depends: R (>= 4.0), antitrust (>= 1.0.1.9001)
-Remotes: luciu5/antitrust@9b3f63335552fa6c99ccf9a83908546b66889d79
+Remotes: luciu5/antitrust@72f6e8fe71995392ebd49f6ce1afc08dcc81226c
 Imports: methods, BB, nleqslv, cubature, numDeriv, stats, dplyr (>= 1.0.0)
 Suggests: testthat (>= 3.0.0), posterior, cmdstanr, knitr, rmarkdown
 Encoding: UTF-8

@@ -1,14 +1,9 @@
-#' financial: Financial-Structure Extensions for Merger Simulation
+#' Counterfactual Analysis of Mergers, Default Risk, and Liquidity Pooling
 #'
-#' Two disjoint financial-structure merger model families built on top of
-#' the `antitrust` structural-fit contract:
-#'
-#' - A **debt / limited-liability** module (migrated from `MergerDebt`):
-#'   firm-level debt reshapes conditional demand shares through an
-#'   outside-share default threshold.
-#' - A **bank liquidity / stability** module (migrated from the `stability`
-#'   analysis project): banks choose loan and deposit rates under common
-#' ownership with separate or pooled treasuries.
+#' Compare merger counterfactuals using one of two models. In the debt model,
+#' vary debt payments to study prices and default risk under limited liability.
+#' In the bank model, compare separate and pooled treasuries under the same
+#' ownership to isolate the effect of liquidity pooling on loan and deposit rates.
 #'
 #' Use financial::model_spec() with antitrust::calibrate_model() for debt
 #' or antitrust::specify_model() for banks. Inspect a simulated fit with

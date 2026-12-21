@@ -2,22 +2,35 @@
 
 Financial merger models extend the structural-fit lifecycle in antitrust.
 The debt and bank-liquidity families have distinct economic equations and
-supported operations. Install antitrust 1.0.1 or newer and the dependencies
-listed in DESCRIPTION, including cubature, before installing this package.
+supported operations.
 
 
 [Release notes](NEWS.md) · [Report a bug](https://github.com/luciu5/financial/issues/new?template=bug_report.yml)
 
-## Install and run
+## Installation
+
+In a fresh R session, install from [R-universe](https://oligopod.r-universe.dev/packages).
 
 ```r
-source("https://raw.githubusercontent.com/luciu5/competitiontoolbox/master/tools/install_iovrse.R")
-install_iovrse(packages = "financial")
+install.packages("financial", repos = c(
+  oligopod = "https://oligopod.r-universe.dev",
+  CRAN = "https://cloud.r-project.org"
+))
+```
+
+For GitHub development builds, use the [shared installer](https://github.com/oligopod/ioverse).
+It builds guides with Pandoc by default. Set `build_vignettes = FALSE` to skip them.
+
+```r
+source("https://raw.githubusercontent.com/oligopod/ioverse/main/tools/install_ioverse.R")
+install_ioverse("financial")
+```
+
+```r
 library(financial)
 financial::supportedModels()
 ```
 
-The public installer includes compatible antitrust and ordinary dependencies.
 These deterministic examples require no CmdStan installation or Bayesian fit.
 `bank_fit()` accepts named point estimates or a matrix/data.frame of draws;
 `posterior` is needed only to ingest its draw objects or CmdStanR objects directly.
@@ -27,8 +40,7 @@ These deterministic examples require no CmdStan installation or Bayesian fit.
 - [Debt, default risk, and one merger](vignettes/debt-default-merger.Rmd): product/firm payment units, prices and default/survival comparisons.
 - [Bank merger rates and liquidity pooling](vignettes/bank-liquidity-merger.Rmd): supplied point estimates, loan/deposit rates and the competition/pooling decomposition.
 
-These are independent starting points. The ordinary installer skips vignette
-building; the source guides above remain readable without Pandoc. Source
+These are independent starting points. The source guides are readable without Pandoc. Source
 bundles built with vignettes also provide `browseVignettes("financial")`.
 
 ### A valid single-market debt merger

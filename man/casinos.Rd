@@ -20,6 +20,9 @@ Finance and Economics Discussion Series 2025-080, Section 4,
 Tables 4 and 5 and Appendix E.5.
 \url{https://www.federalreserve.gov/econres/feds/files/2025080pap.pdf}
 }
+\usage{
+casinos
+}
 \description{
 Eldorado acquired Caesars in 2020, bringing Tropicana, Harrah's and
 Caesars under common ownership in Atlantic City. Casinos earn a share of
@@ -43,6 +46,11 @@ tables yield about 3.96 and 5.16 percent for slots and 1.08 and 1.12
 percent for tables. Section 4.1 reports 3.0 and 3.5 percent for slots
 and 1.4 and 1.8 percent for tables. The tables alone do not explain
 the difference. All price predictions are simulated.
+
+The FTC issued its final divestiture order on August 25, 2020. It covered
+three markets outside Atlantic City, the market studied here.
+\href{https://www.ftc.gov/legal-library/browse/cases-proceedings/191-0158-eldorado-resorts-caesars-entertainment-matter}{FTC case},
+\href{https://www.ftc.gov/system/files/documents/cases/1910158c4721eldoradofinalorder.pdf}{FTC order}.
 }
 \examples{
 # Taragin, Wallace and Watkins, Table 5. Reweight by postmerger wagers.

@@ -1,3 +1,7 @@
+# financial 0.2.0.9005
+
+- Document the decision and official record for Eldorado/Caesars.
+
 # financial 0.2.0.9004
 
 - Add Atlantic City property inputs and published debt simulations in casinos.

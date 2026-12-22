@@ -17,10 +17,12 @@
 #' outside share.
 #'
 #' The example uses postmerger quantities to weight the simulated price
-#' changes in Tables 4 and 5 (a Paasche index). The no-debt results agree
-#' with the paper to one decimal place. With fixed and observed debt,
-#' respectively, the tables imply increases of 3.96 and 5.16 percent for
-#' slots and 1.08 and 1.12 percent for table games. Section 4.1 reports 3.0
+#' changes in Tables 4 and 5 (a Paasche index). With no debt, fixed payments
+#' and observed payments, predicted increases are 3.66, 3.96 and 5.16 percent
+#' for slots and 0.36, 1.08 and 1.12 percent for table games. Updating debt
+#' payments therefore adds 1.20 percentage points to the slot-price increase
+#' and 0.04 points to the table-game increase. The no-debt results agree with
+#' the paper to one decimal place. For fixed and observed debt, Section 4.1 reports 3.0
 #' and 3.5 percent for slots and 1.4 and 1.8 percent for table games. The
 #' published tables do not explain the discrepancy.
 #'

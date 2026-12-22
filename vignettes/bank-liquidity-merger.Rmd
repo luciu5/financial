@@ -12,22 +12,33 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 When banks A and B merge, how much of the change in loan and deposit
-rates comes from pooling liquidity? Start with three independent banks
-in two markets. Compare rates when A and B set them jointly but keep
-separate treasuries, then let the merged bank pool liquidity. The
-difference between the two merger scenarios isolates the effect of
-pooling on borrowers and depositors.
+rates comes from common ownership, and how much comes from pooling
+liquidity? Start with three independent banks operating in two local
+markets. Compare rates when A and B price jointly while keeping separate
+treasuries, then let the merged bank pool its liquid buffers and funding
+risk. The difference between those two post-merger scenarios isolates the
+incremental effect of liquidity pooling on borrowers, depositors, and
+treasury shortfall costs.
 
-We construct a `BankFit` from illustrative point estimates. You need
-`financial` 0.2.0, compatible `antitrust` (at least 1.0.1) and their
-dependencies, including `cubature`. The example requires no estimation,
-CmdStan installation or posterior draws.
+We construct a `BankFit` from illustrative point estimates. This example
+requires `financial`, `antitrust`, and their dependencies, with no
+estimation, CmdStan installation, or posterior draws.
 
 ## Supply a small bank-market panel
 
-Each bank has two market rows. Market sizes measure loan/deposit exposure in
-units consistent with the bank balance sheets. Rates are decimals: .05 means 5%;
-a rate difference .001 is 10 basis points, not .001 percent.
+Each bank appears in two local markets (`m1` and `m2`). Rates are entered
+as **decimals**: `.05` means 5% and a rate difference of `.001` is 10 basis
+points, not 0.001%. Market sizes and balance-sheet quantities use consistent
+currency units (dollars by default; use `balance_scale` and `rate_scale`
+when supplying other units).
+
+| Input block | Fields in `data` or `parameters` | Role in the model |
+| :--- | :--- | :--- |
+| Market shares & sizes | `bank_id`, `market_id`, `s_cond_L`, `s_cond_D`, `market_size_L`, `market_size_D` | Conditional inside shares and potential market volumes for loans (`L`) and deposits (`D`). |
+| Observed rates & funding | `r_L`, `r_D`, `r_f`, `W_L`, `W_D` | Baseline loan and deposit rates, risk-free reference rate, and optional marginal-cost covariates. |
+| Outside participation | `H_out_L`, `H_out_D`, `out_iv_L`, `out_iv_D`, `alpha_out_*`, `theta_out_*`, `log_phi_bar_*` | Covariates and Beta-law mean/precision parameters governing random market participation shocks. |
+| Rate sensitivity | `market_state_region_id`, `alpha_bar_*`, `sigma_alpha_state_*`, `alpha_state_raw_*` | Log-magnitude rate slopes (`alpha_L = -exp(...)`, `alpha_D = exp(...)`) by state/region. |
+| Treasury & liquidity | `group_id`, `assets`, `liquid_assets`, `liquidity_pressure`, `Z_psi`, `gamma_kappa` | Bank-level balance sheets, liquid buffers, mean funding pressure, and shortfall-cost curvature. |
 
 ```{r bank-inputs}
 bank_id <- rep(c("A", "B", "C"), each = 2)
@@ -59,17 +70,83 @@ bank <- antitrust::specify_model(financial::model_spec("bank"),
 merger <- antitrust::simulate(bank, ownerPost = c(A = "AB", B = "AB", C = "C"))
 ```
 
-The two banks price jointly in both experiments. In the competition-only scenario each treasury retains its buffer and pays its own rate-dependent shortfall cost. Full pooling combines their pressure, assets, buffers and state-contingent volumes. Curvature is asset weighted. Each state uses the same participation shocks as rates change.
+In both post-merger scenarios, A and B set loan and deposit rates jointly
+and recapture business that switches between them. In the **competition-only**
+scenario, each bank keeps its own treasury buffer and pays its own
+rate-dependent shortfall cost. In the **full pooled-liquidity** scenario,
+the merged bank combines their funding pressure, assets, liquid buffers,
+and state-contingent volumes, with asset-weighted shortfall curvature.
+Both scenarios face the same participation shocks as rates adjust.
+
+## Read the rate and liquidity decomposition
+
+Check equilibrium convergence first, then inspect the rate, scenario
+comparison, and treasury liquidity tables.
 
 ```{r results}
 antitrust::checkEquilibrium(merger)
 tables <- financial::financial_results(merger)$draws
-tables$rates
-tables$comparison
+knitr::kable(
+  tables$rates[, c("Product", "Pre_Rate", "Comp_Rate", "Full_Rate",
+                   "Comp_Delta_pp", "Full_Delta_pp", "RiskPooling_Offset_pp")],
+  digits = 4, row.names = FALSE,
+  caption = "Merging-bank loan and deposit rates (percentage points)."
+)
+knitr::kable(
+  tables$comparison[, c("Scenario", "Loan_Rate_Effect_bps",
+                        "Deposit_Rate_Effect_bps",
+                        "Fixed_Rate_Pooling_Savings_USD",
+                        "Repriced_Treasury_Savings_USD",
+                        "Break_Even_Cost_bps")],
+  digits = 4, row.names = FALSE,
+  caption = "Competition-only vs. pooled-liquidity summary (basis points and annual currency units)."
+)
 ```
 
-Common ownership lets the buyer recapture some business lost to the target
-when rates change. The competition-only scenario keeps their treasuries
-separate. Comparing it with the full merger isolates the additional effect
-of pooling liquidity. The rate table reports percentage points. A change
-of 0.01 percentage points equals one basis point. Annual treasury savings are available at observed rates and after repricing, in dollars and basis points of combined assets. For the paper's selected-year inputs use `bank_fit(parameters, stan_data, panel = panel)` and `simulate(fit, pair = c(buyer_tophold, target_tophold))`. Set `county = TRUE` for county pricing. Supply prior-year innovations through `history` for the historical dependence sensitivity.
+Rate levels and changes in `tables$rates` are in **percentage points**, so
+0.01 percentage points equals 1 basis point. Read each side across the
+three stages—**baseline -> common ownership with separate treasuries ->
+common ownership with pooled liquidity**:
+
+- **Loans.** Both merging banks start at 5.00%. Under common ownership
+  with separate treasuries (`Comp_Rate`), Bank A raises its loan rate to
+  22.54% (+17.54 pp) and Bank B raises its rate to 20.66% (+15.66 pp),
+  a pre-volume-weighted increase of **+1,656.90 bps**. Adding liquidity
+  pooling (`Full_Rate`) nudges Bank A slightly higher to 22.66%
+  (**+11.39 bps** above competition-only) while pulling Bank B down to
+  20.52% (**−13.74 bps**). Across both banks combined, pooling lowers the
+  weighted loan rate by **−1.61 bps** (from +1,656.90 bps to +1,655.29 bps),
+  a small net pass-through offset relative to the market-power increase.
+- **Deposits.** Both merging banks start at 2.00%. Common ownership alone
+  drives both deposit rates down to the **0% lower bound** (−200.00 bps).
+  Because repricing under separate treasuries already hits that boundary
+  in this illustrative parameterization, pooling adds virtually no further
+  deposit-rate movement (**−0.0008 bps**).
+
+Treasury shortfall savings also separate into two distinct quantities in
+`tables$comparison`:
+
+- **At observed rates (`Fixed_Rate_Pooling_Savings_USD`).** Pooling the
+  two treasuries *before* any rate change cuts annual expected shortfall
+  cost by **0.0060** currency units (about **0.22 bps** of the combined
+  assets of 270).
+- **After repricing (`Repriced_Treasury_Savings_USD` and
+  `Break_Even_Cost_bps`).** Higher loan rates shrink loan volumes much
+  more sharply than deposit volumes, lowering the funding gap even when
+  treasuries remain separate (**0.1727** units, or **6.40 bps** of
+  combined assets under competition-only). With pooled liquidity after
+  repricing, total savings reach **0.1752** units (**6.49 bps** of
+  combined assets)—an incremental post-repricing pooling saving of
+  **0.0025** units (**0.09 bps** of combined assets).
+
+## Scaling up to empirical panels
+
+For selected-year empirical data with holding-company identifiers, pass
+indexed Stan data and the matching panel to
+`bank_fit(parameters, stan_data, panel = panel)` and simulate a pair of
+institutions with `simulate(fit, pair = c(buyer_tophold, target_tophold))`.
+Set `county = TRUE` to allow county-specific pricing within the merger
+footprint, and pass prior-year county participation innovations via
+`history` to test sensitivity to historical shock dependence. See
+`?bank_fit`, `?BankFit-lifecycle`, and [Debt, default risk, and one merger](debt-default-merger.html)
+for the companion limited-liability model.

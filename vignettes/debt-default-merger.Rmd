@@ -13,13 +13,14 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 Two firms each owe the same payment. If one buys the other and takes
 on both obligations, how do prices and default probabilities change?
-Under limited liability, the merged firm can use profits from both
-products to meet its payments. We hold each product's contribution to
-debt payments fixed and compare the outcomes with separate ownership.
+Under limited liability, a leveraged firm ignores losses in demand states
+where it defaults, skewing its pricing incentives toward survival states.
+Merging pools operating profits and debt obligations across both products,
+shifting both optimal prices and default risk. Here we hold each product's
+debt contribution fixed and compare common ownership with separate ownership.
 
-You need `financial` 0.2.0, compatible `antitrust` (at least 1.0.1)
-and their dependencies, including `cubature`. This example requires
-no Bayesian estimation or CmdStan installation.
+This example uses `financial`, `antitrust`, and `cubature`, with no
+Bayesian estimation or CmdStan installation required.
 
 ## Fit and re-solve the small market
 
@@ -84,6 +85,9 @@ contributions under owner `"1"`. Set market size and payment currency together:
 rescaling quantities without rescaling debt changes default incentives.
 
 ## Interpret default and survival changes
+
+Next, inspect how common ownership shifts each firm's probability of
+default and corresponding survival mass in `out$uncertainty_delta`.
 
 ```{r default-results}
 u <- out$uncertainty_delta
@@ -154,9 +158,6 @@ economic validation. Debt calibration requires every product margin to be finite
 
 There is no general `calibrate()`/`specify()` registry route for this family.
 See `?financial::logit.debt` for arguments and `?financial::"DebtFit-lifecycle"`
-for the lifecycle contract. For the separate bank pricing/liquidity question,
-read [Bank merger rates and liquidity pooling](bank-liquidity-merger.html) in
-the rendered collection. If reading this Rmd source, use the
-[bank guide source](https://github.com/luciu5/financial/blob/main/vignettes/bank-liquidity-merger.Rmd)
-instead; built bundles also provide
-`vignette("bank-liquidity-merger", package = "financial")`.
+for the lifecycle contract. For the companion bank pricing and liquidity
+pooling model, read
+[Bank merger rates and liquidity pooling](bank-liquidity-merger.html).

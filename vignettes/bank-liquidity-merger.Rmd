@@ -103,41 +103,44 @@ knitr::kable(
 )
 ```
 
-Rate levels and changes in `tables$rates` are in **percentage points**, so
-0.01 percentage points equals 1 basis point. Read each side across the
-three stages—**baseline -> common ownership with separate treasuries ->
-common ownership with pooled liquidity**:
+```{r read-results, include=FALSE}
+loan_a <- subset(tables$rates, Product == "Bank A Loans")
+loan_b <- subset(tables$rates, Product == "Bank B Loans")
+deposit_a <- subset(tables$rates, Product == "Bank A Deposits")
+separate <- subset(tables$comparison, Scenario == "Competition-only")
+pooled <- subset(tables$comparison, Scenario == "Liquidity+Competition")
+increment <- subset(tables$comparison, Scenario == "Liquidity+Competition minus Competition-only")
+combined_assets <- sum(data$assets[c("A", "B")])
+fixed_savings <- pooled$Fixed_Rate_Pooling_Savings_USD
+fmt <- function(x, digits = 2) formatC(x, format = "f", digits = digits, big.mark = ",")
+```
 
-- **Loans.** Both merging banks start at 5.00%. Under common ownership
-  with separate treasuries (`Comp_Rate`), Bank A raises its loan rate to
-  22.54% (+17.54 pp) and Bank B raises its rate to 20.66% (+15.66 pp),
-  a pre-volume-weighted increase of **+1,656.90 bps**. Adding liquidity
-  pooling (`Full_Rate`) nudges Bank A slightly higher to 22.66%
-  (**+11.39 bps** above competition-only) while pulling Bank B down to
-  20.52% (**−13.74 bps**). Across both banks combined, pooling lowers the
-  weighted loan rate by **−1.61 bps** (from +1,656.90 bps to +1,655.29 bps),
-  a small net pass-through offset relative to the market-power increase.
-- **Deposits.** Both merging banks start at 2.00%. Common ownership alone
-  drives both deposit rates down to the **0% lower bound** (−200.00 bps).
-  Because repricing under separate treasuries already hits that boundary
-  in this illustrative parameterization, pooling adds virtually no further
-  deposit-rate movement (**−0.0008 bps**).
+Rate levels and changes in the first table are in percentage points. A change
+of 0.01 percentage points equals one basis point.
 
-Treasury shortfall savings also separate into two distinct quantities in
-`tables$comparison`:
+- **Loans.** Both banks start at `r fmt(loan_a$Pre_Rate)`%. With a common
+  owner and separate treasuries, A charges `r fmt(loan_a$Comp_Rate)`% and B
+  charges `r fmt(loan_b$Comp_Rate)`%. Pooling raises A's rate by
+  `r fmt(100 * loan_a$RiskPooling_Offset_pp)` basis points and lowers B's
+  by `r fmt(-100 * loan_b$RiskPooling_Offset_pp)` basis points. Weighted by
+  premerger loan volumes, the increase over baseline falls from
+  `r fmt(separate$Loan_Rate_Effect_bps)` to `r fmt(pooled$Loan_Rate_Effect_bps)`
+  basis points. Pooling offsets `r fmt(-increment$Loan_Rate_Effect_bps)`
+  basis points of the increase due to common ownership.
+- **Deposits.** Both banks start at `r fmt(deposit_a$Pre_Rate)`%. In both
+  merger scenarios their deposit rates reach the zero floor to reporting
+  precision. Pooling has no discernible incremental effect on deposit rates.
 
-- **At observed rates (`Fixed_Rate_Pooling_Savings_USD`).** Pooling the
-  two treasuries *before* any rate change cuts annual expected shortfall
-  cost by **0.0060** currency units (about **0.22 bps** of the combined
-  assets of 270).
-- **After repricing (`Repriced_Treasury_Savings_USD` and
-  `Break_Even_Cost_bps`).** Higher loan rates shrink loan volumes much
-  more sharply than deposit volumes, lowering the funding gap even when
-  treasuries remain separate (**0.1727** units, or **6.40 bps** of
-  combined assets under competition-only). With pooled liquidity after
-  repricing, total savings reach **0.1752** units (**6.49 bps** of
-  combined assets)—an incremental post-repricing pooling saving of
-  **0.0025** units (**0.09 bps** of combined assets).
+**Treasury savings.** At observed rates, pooling saves
+`r fmt(fixed_savings, 4)` dollars per year, or
+`r fmt(10000 * fixed_savings / combined_assets)` basis points of the two
+banks' combined assets. Repricing also changes their funding needs. Relative
+to the premerger baseline, annual shortfall costs fall by
+`r fmt(separate$Repriced_Treasury_Savings_USD, 4)` dollars with separate
+treasuries and `r fmt(pooled$Repriced_Treasury_Savings_USD, 4)` dollars with
+pooling. The additional saving from pooling after repricing is
+`r fmt(increment$Repriced_Treasury_Savings_USD, 4)` dollars, or
+`r fmt(increment$Break_Even_Cost_bps)` basis points of combined assets.
 
 ## Scaling up to empirical panels
 
@@ -148,5 +151,5 @@ institutions with `simulate(fit, pair = c(buyer_tophold, target_tophold))`.
 Set `county = TRUE` to allow county-specific pricing within the merger
 footprint, and pass prior-year county participation innovations via
 `history` to test sensitivity to historical shock dependence. See
-`?bank_fit`, `?BankFit-lifecycle`, and [Debt, default risk, and one merger](debt-default-merger.html)
+`?bank_fit`, `?BankFit-lifecycle`, and [Debt, default risk, and one merger](https://github.com/luciu5/financial/blob/main/vignettes/debt-default-merger.Rmd)
 for the companion limited-liability model.

@@ -160,4 +160,4 @@ There is no general `calibrate()`/`specify()` registry route for this family.
 See `?financial::logit.debt` for arguments and `?financial::"DebtFit-lifecycle"`
 for the lifecycle contract. For the companion bank pricing and liquidity
 pooling model, read
-[Bank merger rates and liquidity pooling](bank-liquidity-merger.html).
+[Bank merger rates and liquidity pooling](https://github.com/luciu5/financial/blob/main/vignettes/bank-liquidity-merger.Rmd).

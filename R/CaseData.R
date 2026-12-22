@@ -1,26 +1,28 @@
 #' Eldorado and Caesars in Atlantic City
 #'
-#' Eldorado acquired Caesars in 2020, bringing Tropicana, Harrah's and
-#' Caesars under common ownership in Atlantic City. Casinos earn a share of
-#' wagers on slot machines and table games. After the merger, earnings from
-#' both activities at all three properties could help the combined firm meet
-#' its debt payments.
+#' Eldorado's 2020 acquisition of Caesars brought Tropicana, Harrah's and
+#' Caesars under common ownership in Atlantic City. Casinos keep a share of
+#' wagers on slot machines and table games. After the merger, the combined
+#' firm could use earnings from both activities at all three properties to
+#' meet its debt payments.
 #'
-#' Each property appears once. Count its debt payments only once when
-#' combining games. The nine properties cover two markets with about 25
-#' billion dollars wagered on slots and 5 billion on tables. Shares are
-#' rounded and may not sum to one. Slot margins of one are assumptions
-#' for the merging parties. Six other slot margins and the Ballys table
-#' margin are unavailable. A fresh fit using \code{debt_fit} needs complete
-#' margins and an outside-share distribution.
+#' The nine casinos handled about 25 billion dollars in slot wagers and 5
+#' billion dollars in table game wagers. Each row represents one casino.
+#' Count its debt payments only once when combining the two markets.
 #'
-#' The example calculates Paasche price changes from Tables 4 and 5 using
-#' postmerger quantities as weights. The no-debt results agree with the
-#' paper to one decimal place. For fixed and observed debt, the displayed
-#' tables yield about 3.96 and 5.16 percent for slots and 1.08 and 1.12
-#' percent for tables. Section 4.1 reports 3.0 and 3.5 percent for slots
-#' and 1.4 and 1.8 percent for tables. The tables alone do not explain
-#' the difference. All price predictions are simulated.
+#' Rounded shares may not sum to one. The example assumes slot margins of
+#' one for the merging parties. Six other slot margins and the table game
+#' margin for Bally's are unavailable. Fitting the model with
+#' \code{debt_fit} requires complete margins and a distribution for the
+#' outside share.
+#'
+#' The example uses postmerger quantities to weight the simulated price
+#' changes in Tables 4 and 5 (a Paasche index). The no-debt results agree
+#' with the paper to one decimal place. With fixed and observed debt,
+#' respectively, the tables imply increases of 3.96 and 5.16 percent for
+#' slots and 1.08 and 1.12 percent for table games. Section 4.1 reports 3.0
+#' and 3.5 percent for slots and 1.4 and 1.8 percent for table games. The
+#' published tables do not explain the discrepancy.
 #'
 #' The FTC issued its final divestiture order on August 25, 2020. It covered
 #' three markets outside Atlantic City, the market studied here.

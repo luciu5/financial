@@ -1,20 +1,40 @@
 # financial
 
-Financial merger models extend the structural-fit lifecycle in antitrust.
-The debt and bank-liquidity families have distinct economic equations and
-supported operations. Install antitrust 0.99.43 or newer and the dependencies
-listed in DESCRIPTION, including cubature, before installing this package.
+How does a firm's debt affect its pricing after a merger? When two banks
+merge, how much of the change in loan and deposit rates comes from pooling
+liquidity?
 
+`financial` extends [antitrust](https://github.com/luciu5/antitrust) with two
+models for merger counterfactuals. The first links prices to default risk
+under limited liability. The second separates the effects of common ownership
+from those of sharing liquidity across banks.
 
-## Install and run
+[Release notes](NEWS.md) · [Report a bug](https://github.com/luciu5/financial/issues/new?template=bug_report.yml)
+
+## Installation
+
+In a fresh R session, install from [R-universe](https://oligopod.r-universe.dev/packages).
 
 ```r
-source("https://raw.githubusercontent.com/luciu5/competitiontoolbox/master/tools/install_iovrse.R")
-install_iovrse(packages = "financial")
-library(financial)
+install.packages("financial", repos = c(
+  oligopod = "https://oligopod.r-universe.dev",
+  CRAN = "https://cloud.r-project.org"
+))
 ```
 
-The public installer includes compatible antitrust and ordinary dependencies.
+For GitHub development builds, use the [shared installer](https://github.com/oligopod/ioverse).
+It builds guides with Pandoc by default. Set `build_vignettes = FALSE` to skip them.
+
+```r
+source("https://raw.githubusercontent.com/oligopod/ioverse/main/tools/install_ioverse.R")
+install_ioverse("financial")
+```
+
+```r
+library(financial)
+financial::supportedModels()
+```
+
 These deterministic examples require no CmdStan installation or Bayesian fit.
 `bank_fit()` accepts named point estimates or a matrix/data.frame of draws;
 `posterior` is needed only to ingest its draw objects or CmdStanR objects directly.
@@ -24,8 +44,7 @@ These deterministic examples require no CmdStan installation or Bayesian fit.
 - [Debt, default risk, and one merger](vignettes/debt-default-merger.Rmd): product/firm payment units, prices and default/survival comparisons.
 - [Bank merger rates and liquidity pooling](vignettes/bank-liquidity-merger.Rmd): supplied point estimates, loan/deposit rates and the competition/pooling decomposition.
 
-These are independent starting points. The ordinary installer skips vignette
-building; the source guides above remain readable without Pandoc. Source
+These are independent starting points. The source guides are readable without Pandoc. Source
 bundles built with vignettes also provide `browseVignettes("financial")`.
 
 ### A valid single-market debt merger
@@ -35,19 +54,20 @@ lifecycle tests; the historical multi-market low-beta example remains diagnostic
 evidence rather than the advertised starting point.
 
 ```r
-debt <- logit.debt(
+fit <- antitrust::calibrate_model(financial::model_spec("debt"),
   prices = c(10, 10, 10), shares = c(.3, .3, .4),
   margins = c(.5, .5, .5),
-  ownerPre = c("1", "2", "3"), ownerPost = c("1", "1", "3"),
+  ownerPre = c("1", "2", "3"),
   debtPre = c(.5, .5, .5), mktSize = 1, density = "beta"
 )
-calcPrices(debt, preMerger = FALSE)
+debt <- antitrust::simulate(fit, ownerPost = c("1", "1", "3"))
+antitrust::checkEquilibrium(debt)
+financial_results(debt)$prices
+financial_results(debt)$uncertainty_delta
 ```
 
-Use `debt_fit()` with the same inputs to obtain a fit containing both
-equilibria. The same price, share, margin and marginal cost methods take
-the fit directly. Use `simulate()` to obtain default-probability and survival-mass changes in
-`fit@diagnostics$uncertainty_delta`.
+The calibration uses pre-merger ownership as the baseline. Each call to
+`simulate()` can compare another ownership or payment scenario with that baseline.
 
 ### A bank merger from point estimates
 
@@ -80,12 +100,17 @@ parameters <- c(
   alpha_out_L = -1.7, alpha_out_D = -1.7,
   log_phi_bar_L = log(15), log_phi_bar_D = log(15), gamma_kappa = 0
 )
-bank <- bank_fit(parameters, data)
+bank <- antitrust::specify_model(financial::model_spec("bank"),
+                                 parameters = parameters, data = data)
 merger <- simulate(bank, ownerPost = c(A = "AB", B = "AB", C = "C"))
-merger@diagnostics$counterfactual$draws$rates
-merger@diagnostics$counterfactual$draws$comparison
+antitrust::checkEquilibrium(merger)
+tables <- financial::financial_results(merger)$draws
+tables$rates
+tables$comparison
 ```
 
+The `Instrument` column of `tables$rates` identifies Loans and Deposits independently
+of the product labels. `compare(merger, outcomes = "price")` reports each market separately.
 The counterfactual reports competition-only and pooled-liquidity rates, plus
 their difference. See `?bank_fit` and `?simulate` for the input and output
 contracts. The independent bank economic tests verify ownership-adjusted FOCs;

@@ -1,0 +1,60 @@
+#' Eldorado and Caesars in Atlantic City
+#'
+#' Eldorado's 2020 acquisition of Caesars brought Tropicana, Harrah's and
+#' Caesars under common ownership in Atlantic City. Casinos keep a share of
+#' wagers on slot machines and table games. After the merger, the combined
+#' firm could use earnings from both activities at all three properties to
+#' meet its debt payments.
+#'
+#' The nine casinos handled about 25 billion dollars in slot wagers and 5
+#' billion dollars in table game wagers. Each row represents one casino.
+#' Count its debt payments only once when combining the two markets.
+#'
+#' Rounded shares may not sum to one. The example assumes slot margins of
+#' one for the merging parties. Six other slot margins and the table game
+#' margin for Bally's are unavailable. Fitting the model with
+#' \code{debt_fit} requires complete margins and a distribution for the
+#' outside share.
+#'
+#' The example uses postmerger quantities to weight the simulated price
+#' changes in Tables 4 and 5 (a Paasche index). The no-debt results agree
+#' with the paper to one decimal place. With fixed and observed debt,
+#' respectively, the tables imply increases of 3.96 and 5.16 percent for
+#' slots and 1.08 and 1.12 percent for table games. Section 4.1 reports 3.0
+#' and 3.5 percent for slots and 1.4 and 1.8 percent for table games. The
+#' published tables do not explain the discrepancy.
+#'
+#' The FTC issued its final divestiture order on August 25, 2020. It covered
+#' three markets outside Atlantic City, the market studied here.
+#' \href{https://www.ftc.gov/legal-library/browse/cases-proceedings/191-0158-eldorado-resorts-caesars-entertainment-matter}{FTC case},
+#' \href{https://www.ftc.gov/system/files/documents/cases/1910158c4721eldoradofinalorder.pdf}{FTC order}.
+#'
+#' @format A nine-row data frame. \code{property} identifies the casino.
+#' \code{ownerPre} and \code{ownerPost} identify the pre- and postmerger owners.
+#' \code{debtPre} and \code{debtPost} are payments in millions of dollars.
+#' Fields beginning with \code{slot} or \code{table} give the wager share
+#' (\code{Share}), casino win per dollar wagered (\code{Price}) and proportional
+#' margin (\code{Margin}). The \code{effects} attribute gives fractional price
+#' and output changes by property and market under no debt (Base),
+#' unchanged payments (Fixed) and updated payments (Observed).
+#' @source Taragin, Wallace and Watkins (2025), Financial Structure and Mergers,
+#' Finance and Economics Discussion Series 2025-080, Section 4,
+#' Tables 4 and 5 and Appendix E.5.
+#' \url{https://www.federalreserve.gov/econres/feds/files/2025080pap.pdf}
+#' @seealso \code{\link{debt_fit}}
+#' @examples
+#' # Taragin, Wallace and Watkins, Table 5. Reweight by postmerger wagers.
+#' d <- casinos
+#' effects <- attr(d, "effects")
+#' paasche <- function(game, p, s) {
+#'   z <- subset(effects, market == game)
+#'   vapply(c("Base", "Fixed", "Observed"), function(k) {
+#'     q <- s * (1 + z[[paste0("output", k)]])
+#'     100 * weighted.mean(z[[paste0("price", k)]], p * q)
+#'   }, numeric(1))
+#' }
+#' with(d, rbind(slots = paasche("slots", slotPrice, slotShare),
+#'               tables = paasche("tables", tablePrice, tableShare)))
+#' # Sum payments once per property across both games.
+#' aggregate(cbind(debtPre, debtPost) ~ ownerPost, d, sum)
+"casinos"

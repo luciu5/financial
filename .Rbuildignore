@@ -25,3 +25,5 @@
 
 ^dependency-antitrust$
 ^_pkgdown\.yml$
+^AGENTS\.md$
+^data-raw$

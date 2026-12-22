@@ -29,9 +29,9 @@
 #'   calculates quantity shares. Default is `FALSE`.
 #' @param insideOnly when `TRUE`, returns the conditional (inside-good) share
 #'   only, without reshaping by the outside-share default threshold.
-#' @param outSideOnly when `TRUE`, returns only the calibrated/simulated
-#'   outside-share default threshold (`s0Focal`/`shareOutOther`) rather than
-#'   product shares.
+#' @param outSideOnly when `TRUE`, returns each firm's sales-weighted
+#'   outside share by market. For default probabilities use
+#'   `financial_results()` on a simulated debt fit.
 #' @param level when `TRUE`, computes margins in dollars. When `FALSE`,
 #'   calculates margins as a proportion of prices. Default is `FALSE`.
 #' @param isMax if `TRUE`, runs a numerical check (via `numDeriv::genD`) of
@@ -57,7 +57,7 @@ NULL
 # Integrating one outside share analytically avoids a discontinuous indicator;
 # integrating the remaining coordinates in probability space resolves highly
 # concentrated Beta densities. Every market retains its own moments.
-.debt_survival_moments <- function(profit, debt, shape, focal = 1L, control = list()) {
+.debt_survival_moments <- function(profit, debt, shape, focal = 1L, control = list(), risk = FALSE) {
     n <- length(profit)
     if (any(!is.finite(profit)) || !is.finite(debt) || debt < 0 ||
         length(shape) != 2L || any(!is.finite(shape)) || any(shape <= 0)) {
@@ -72,11 +72,22 @@ NULL
     full_h <- (shape[1] / total) * (shape[2] / (total + 1))
     # No default occurs with zero debt and nonnegative conditional profits.
     if (debt == 0 && all(profit >= 0)) {
+        if (risk) return(c(threshold = if (n == 1L) 1 else NA_real_, default = 0))
         return(list(g = rep(full_g, n), h = rep(full_h, n)))
     }
     if (sum(pmax(profit, 0)) <= debt) {
         .debt_stop("zero_survival", "default conditioning has zero solvent probability")
     }
+    # A single market has a scalar default boundary. Integrate the upper
+    # tail directly so small risks are not lost to cancellation.
+    if (risk && n == 1L) {
+        cutoff <- 1 - debt / profit[1]
+        return(c(threshold = unname(cutoff),
+                 default = unname(stats::pbeta(cutoff, shape[1], shape[2], lower.tail = FALSE))))
+    }
+    # Multiple markets share one debt payment. Integrate the probability
+    # of the solvent region, without the sales weights used for pricing.
+    dim_out <- if (risk) 1L else 2L * n
     axis <- if (profit[focal] > 0) focal else which.max(profit)
     other <- setdiff(seq_len(n), axis)
     integrand <- function(probability) {
@@ -101,6 +112,7 @@ NULL
             u <- stats::qbeta(probability, shape[1], shape[2])
             cutoff <- (sum(profit) - debt - sum(u * profit[other])) / profit[axis]
         }
+        if (risk) return(weight * stats::pbeta(cutoff, shape[1], shape[2]))
         g <- h <- numeric(n)
         g[axis] <- beta_g_focal_integral(cutoff, shape[1], shape[2])
         h[axis] <- beta_h_focal_integral(cutoff, shape[1], shape[2])
@@ -127,7 +139,7 @@ NULL
                 boundaries <- sort(unique(c(boundaries,
                     stats::pbeta(crossing, shape[1], shape[2]))))
             }
-            value <- numeric(2L * n)
+            value <- numeric(dim_out)
             for (k in seq_len(length(boundaries) - 1L)) {
                 if (boundaries[k + 1L] <= boundaries[k]) next
                 for (j in seq_along(value)) {
@@ -140,7 +152,9 @@ NULL
                         u <- stats::qbeta(z * probability_limit, shape[1], shape[2])
                         cutoff <- (sum(profit) - debt - profit[other] * u) / profit[axis]
                         market <- if (j <= n) j else j - n
-                        if (market == axis) {
+                        if (risk) {
+                            moment <- stats::pbeta(cutoff, shape[1], shape[2])
+                        } else if (market == axis) {
                             moment <- if (j <= n) beta_g_focal_integral(cutoff, shape[1], shape[2]) else
                                 beta_h_focal_integral(cutoff, shape[1], shape[2])
                         } else {
@@ -165,21 +179,27 @@ NULL
             # fDim rows and one column per vectorized cubature sample.
             result <- tryCatch(cubature::cubintegrate(function(x) {
                 x <- matrix(x, nrow = n - 1L)
-                vapply(seq_len(ncol(x)), function(i) integrand(x[, i]), numeric(2L * n))
-            }, lower = rep(0, n - 1L), upper = rep(1, n - 1L), fDim = 2L * n,
+                matrix(vapply(seq_len(ncol(x)), function(i) integrand(x[, i]),
+                              numeric(dim_out)), nrow = dim_out)
+            }, lower = rep(0, n - 1L), upper = rep(1, n - 1L), fDim = dim_out,
                 nVec = if (is.null(control$nVec)) 1024L else control$nVec,
                 method = if (is.null(control$method)) "hcubature" else control$method,
                 relTol = rel, absTol = abs,
                 maxEval = if (is.null(control$maxEval)) 1e6 else control$maxEval),
                 error = function(e) .debt_stop("integration_failure", conditionMessage(e)))
             value <- result$integral
-            if (length(value) != 2L * n || any(!is.finite(value)) ||
+            if (length(value) != dim_out || any(!is.finite(value)) ||
                 any(!is.finite(result$error)) ||
                 any(result$error > pmax(abs, rel * abs(value))) ||
                 (!is.null(result$returnCode) && result$returnCode != 0)) {
                 .debt_stop("integration_failure", "outside-share cubature failed its error bound")
             }
         }
+    }
+    if (risk) {
+        if (!is.finite(value) || value < -abs || value > 1 + abs)
+            .debt_stop("integration_failure", "invalid joint survival probability")
+        return(c(threshold = NA_real_, default = max(0, min(1, 1 - value))))
     }
     g <- value[seq_len(n)]
     h <- value[n + seq_len(n)]
@@ -344,82 +364,85 @@ setMethod(
     f = "calcShares",
     signature = "LogitDebt",
     definition = function(object, preMerger = TRUE, revenue = FALSE, insideOnly = FALSE, outSideOnly = FALSE) {
-        if (preMerger) {
-            debt <- object@debtPre
-            prices <- object@pricePre
-            owner <- factor(object@ownerPre, levels = unique(object@ownerPre))
-            mc <- object@mcPre
-        } else {
-            debt <- object@debtPost
-            prices <- object@pricePost
-            owner <- factor(object@ownerPost, levels = unique(object@ownerPost))
-            mc <- object@mcPost
-        }
-
-        firmVec <- levels(owner)
-        nFirms <- nlevels(owner)
-        nMarkets <- length(unique(object@marketID))
-        slopes <- object@slopes$alpha
-        mval <- object@slopes$meanval
-        M <- object@mktSize
-        shareOutParm <- object@shareOutParm
-        focal <- object@focal
-        control.cub <- object@control.cub
-        density <- object@density
-        if (all(!is.na(shareOutParm)) &&
-            shareOutParm[1] == 1 &&
-            shareOutParm[1] == shareOutParm[2]) {
-            density <- "uniform"
-        }
-
-        debt <- tapply(debt, owner, sum, na.rm = TRUE)
-        debt <- stats::setNames(as.numeric(debt), names(debt))
-
-        if (nMarkets > 1) {
-            prices <- matrix(prices, nrow = nMarkets)
-            mc <- matrix(mc, nrow = nMarkets)
-            mval <- matrix(mval, nrow = nMarkets)
-            owner <- matrix(as.character(owner), nrow = nMarkets)[1, ]
-        }
-
-        margin <- prices - mc
-        eta <- matrix(mval + slopes * prices, nrow = nMarkets)
-        if (any(!is.finite(eta))) .debt_stop("equilibrium_failure", "non-finite conditional utility")
-        eta <- eta - apply(eta, 1, max)
-        sCond <- exp(eta)
-        sCond <- sCond / rowSums(sCond)
-        # Conditional demand has no default conditioning or integration.
-        if (insideOnly && !outSideOnly) {
-            sharesCand <- as.numeric(sCond)
-            names(sharesCand) <- object@labels
-            return(sharesCand)
-        }
-        profitsCond <- M * matrix(margin, nrow = nMarkets) * sCond
-        profitsCond <- t(rowsum(t(profitsCond), group = owner, reorder = TRUE))
-        SharesOutInt <- vapply(firmVec, function(firm) {
-            moments <- .debt_survival_moments(profitsCond[, firm], debt[firm],
-                shareOutParm, focal, control.cub)
-            moments$h / moments$g
-        }, numeric(nMarkets))
-        SharesOutInt <- matrix(SharesOutInt, nrow = nMarkets,
-            dimnames = list(seq_len(nMarkets), firmVec))
-
-        sharesCand <- sCond
-        if (outSideOnly) {
-            return(SharesOutInt)
-        }
-        if (!insideOnly) sharesCand <- sharesCand * (1 - SharesOutInt[, owner])
-
-        if (revenue) {
-            sharesCand <- prices * sharesCand / sum(prices * sharesCand, object@priceOutside * (1 - sum(sharesCand, na.rm = TRUE)), na.rm = TRUE)
-        }
-
-        sharesCand <- as.numeric(sharesCand)
-        names(sharesCand) <- object@labels
-
-        return(sharesCand)
+        .debt_shares(object, preMerger, revenue, insideOnly, outSideOnly)
     }
 )
+
+.debt_shares <- function(object, preMerger, revenue = FALSE, insideOnly = FALSE,
+                         outSideOnly = FALSE, risk = FALSE) {
+    if (preMerger) {
+        debt <- object@debtPre
+        prices <- object@pricePre
+        owner <- factor(object@ownerPre, levels = unique(object@ownerPre))
+        mc <- object@mcPre
+    } else {
+        debt <- object@debtPost
+        prices <- object@pricePost
+        owner <- factor(object@ownerPost, levels = unique(object@ownerPost))
+        mc <- object@mcPost
+    }
+
+    firmVec <- levels(owner)
+    nMarkets <- length(unique(object@marketID))
+    slopes <- object@slopes$alpha
+    mval <- object@slopes$meanval
+    M <- object@mktSize
+    shareOutParm <- object@shareOutParm
+    focal <- object@focal
+    control.cub <- object@control.cub
+    debt <- tapply(debt, owner, sum, na.rm = TRUE)
+    debt <- stats::setNames(as.numeric(debt), names(debt))
+
+    if (nMarkets > 1) {
+        prices <- matrix(prices, nrow = nMarkets)
+        mc <- matrix(mc, nrow = nMarkets)
+        mval <- matrix(mval, nrow = nMarkets)
+        owner <- matrix(as.character(owner), nrow = nMarkets)[1, ]
+    }
+
+    margin <- prices - mc
+    eta <- matrix(mval + slopes * prices, nrow = nMarkets)
+    if (any(!is.finite(eta))) .debt_stop("equilibrium_failure", "non-finite conditional utility")
+    eta <- eta - apply(eta, 1, max)
+    sCond <- exp(eta)
+    sCond <- sCond / rowSums(sCond)
+    # Conditional demand has no default conditioning or integration.
+    if (insideOnly && !outSideOnly) {
+        sharesCand <- as.numeric(sCond)
+        names(sharesCand) <- object@labels
+        return(sharesCand)
+    }
+    profitsCond <- M * matrix(margin, nrow = nMarkets) * sCond
+    profitsCond <- t(rowsum(t(profitsCond), group = owner, reorder = TRUE))
+    if (risk) {
+        return(vapply(firmVec, function(firm) {
+            .debt_survival_moments(profitsCond[, firm], debt[firm],
+                shareOutParm, focal, control.cub, risk = TRUE)
+        }, c(threshold = 0, default = 0)))
+    }
+    SharesOutInt <- vapply(firmVec, function(firm) {
+        moments <- .debt_survival_moments(profitsCond[, firm], debt[firm],
+            shareOutParm, focal, control.cub)
+        moments$h / moments$g
+    }, numeric(nMarkets))
+    SharesOutInt <- matrix(SharesOutInt, nrow = nMarkets,
+        dimnames = list(seq_len(nMarkets), firmVec))
+
+    sharesCand <- sCond
+    if (outSideOnly) {
+        return(SharesOutInt)
+    }
+    if (!insideOnly) sharesCand <- sharesCand * (1 - SharesOutInt[, owner])
+
+    if (revenue) {
+        sharesCand <- prices * sharesCand / sum(prices * sharesCand, object@priceOutside * (1 - sum(sharesCand, na.rm = TRUE)), na.rm = TRUE)
+    }
+
+    sharesCand <- as.numeric(sharesCand)
+    names(sharesCand) <- object@labels
+
+    sharesCand
+}
 
 #' @rdname LogitDebt-methods
 #' @export

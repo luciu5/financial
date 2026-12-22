@@ -1,4 +1,27 @@
-## Development
+# financial 0.2.0.9005
+
+- Document the decision and official record for Eldorado/Caesars.
+
+# financial 0.2.0.9004
+
+- Add Atlantic City property inputs and published debt simulations in casinos.
+
+# financial 0.2.0.9002
+
+- Report the instrument in bank rate tables. `compare()` now separates loan
+  and deposit rates even if the product labels change. Saved fits with the
+  original four labels remain supported.
+
+# financial 0.2.0.9001
+
+- Add `compare()` for final predictions and within-model counterfactual changes.
+
+# financial 0.2.0
+
+- Add model discovery and shared construction through antitrust 1.0.1.
+- Expose prices, default probabilities, bank tables and draw failures through financial_results().
+- Check debt price conditions and stored bank rate residuals with checkEquilibrium().
+- Reject incomplete ownership and payment vectors in merger simulations.
 
 - Bank mergers now use the paper’s asset-scaled treasury objective, measured liquidity pressure and fixed-state participation response. Both scenarios reprice treasury risk. Fits consume gamma_kappa and return annual dollar savings.
 

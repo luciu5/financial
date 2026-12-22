@@ -17,6 +17,8 @@ test_that("debt_fit() builds a valid DebtFit that extends FinancialFit", {
     set.seed(1)
     df <- do.call(debt_fit, .mk_debt_args())
     expect_s4_class(df, "DebtFit")
+    expect_equal(antitrust::compare(df, market = FALSE, outcomes = "price")$post,
+                 unname(df@model@pricePost))
     expect_true(is(df, "FinancialFit"))
     expect_true(is(df, "StructuralFit"))
     expect_s4_class(df@model, "LogitDebt")           # wraps the legacy object
@@ -49,7 +51,7 @@ test_that("simulate(DebtFit) recomputes post-merger prices and emits uncertainty
     # Firm 2 is folded into owner "1" post-merger, so its post value is NA.
     expect_true(is.na(ud$default_prob_post[["2"]]))
 
-    # Single-market debt/default accounting, independently integrated rather
+    # Single-market debt/default accounting, independently calculated rather
     # than reconstructed with calcShares() or the package's Beta helpers.
     model <- sim@model
     shape <- model@shareOutParm
@@ -65,15 +67,7 @@ test_that("simulate(DebtFit) recomputes post-merger prices and emits uncertainty
         firm_debt <- tapply(debt, owner, sum)
         cutoff <- 1 - firm_debt / firm_profit
         expect_true(all(cutoff > 0 & cutoff < 1))
-        vapply(cutoff, function(u) {
-            h <- stats::integrate(function(x)
-                x * (1 - x) * stats::dbeta(x, shape[1], shape[2]),
-                lower = 0, upper = u)$value
-            g <- stats::integrate(function(x)
-                (1 - x) * stats::dbeta(x, shape[1], shape[2]),
-                lower = 0, upper = u)$value
-            h / g
-        }, numeric(1))
+        setNames(as.numeric(cutoff), names(cutoff))
     }
     for (pre in c(TRUE, FALSE)) {
         expected_threshold <- manual_threshold(pre)
@@ -116,4 +110,30 @@ test_that("simulate_steps() and respecify() fail loudly on DebtFit (default-reje
     df <- do.call(debt_fit, .mk_debt_args())
     expect_error(simulate_steps(df), regexp = "not implemented|FinancialFit|DebtFit")
     expect_error(respecify(df), regexp = "not implemented|FinancialFit|DebtFit")
+})
+
+test_that("zero payment eliminates default without changing the fitted share law", {
+    for (law in c("beta", "uniform")) {
+        args <- .mk_debt_args()
+        args$density <- law
+        fit <- do.call(debt_fit, args)
+        out <- antitrust::simulate(fit, ownerPost = args$ownerPost, debtPost = rep(0, 3))
+        u <- financial_results(out)$uncertainty_delta
+        expect_equal(unname(u$threshold_post), c(1, NA, 1))
+        expect_equal(unname(u$default_prob_post), c(0, NA, 0))
+        expect_true(all(u$default_prob_pre > 0))
+        args$debtPre <- args$debtPost <- rep(0, 3)
+        u <- financial_results(antitrust::simulate(do.call(debt_fit, args),
+            ownerPost = args$ownerPost))$uncertainty_delta
+        expect_equal(unname(u$default_prob_pre), rep(0, 3))
+    }
+})
+
+test_that("joint default integrates the whole solvent region across markets", {
+    for (n in 2:3) {
+        # Independent uniforms with unit profit. Solvency iff sum(U) <= 1.
+        risk <- financial:::.debt_survival_moments(rep(1, n), n - 1, c(1, 1), risk = TRUE)
+        expect_true(is.na(risk[["threshold"]]))
+        expect_equal(risk[["default"]], 1 - 1 / factorial(n), tolerance = 1e-8)
+    }
 })

@@ -1,28 +1,30 @@
 Package: financial
 Type: Package
-Title: Financial-Structure Extensions for Merger Simulation
-Version: 0.1.0
-Date: 2026-11-01
+Title: Counterfactual Analysis of Mergers, Default Risk, and Liquidity Pooling
+Version: 0.2.0.9005
+URL: https://github.com/luciu5/financial
+BugReports: https://github.com/luciu5/financial/issues
+Date: 2026-12-21
 Authors@R: c(person("Charles", "Taragin", email = "ctaragin+antitrustr@gmail.com",
                   role = c("aut", "cre")))
 Maintainer: Charles Taragin <ctaragin+antitrustr@gmail.com>
-Depends: R (>= 4.0), antitrust (>= 0.99.43)
-Imports: methods, BB, nleqslv, cubature, numDeriv, stats, dplyr
+Depends: R (>= 4.0), antitrust (>= 1.0.1.9001)
+Imports: methods, BB, nleqslv, cubature, numDeriv, stats, dplyr (>= 1.0.0)
 Suggests: testthat (>= 3.0.0), posterior, cmdstanr, knitr, rmarkdown
 Encoding: UTF-8
-Description: Two disjoint financial-structure merger model families built
-    on top of the 'antitrust' structural-fit contract: a debt / limited-
-    liability module (firm-level debt reshaping conditional demand shares
-    through the outside-share threshold) and a bank liquidity / stability
-    module (endogenous marginal-cost shifter driven by liquidity stress).
-    Depends only on 'antitrust'; ships its own constructors and lifecycle
-    methods rather than reusing antitrust's internal calibration registry.
+LazyData: true
+Description: Simulate how debt and limited liability affect prices and default
+    probabilities after a merger. For bank mergers, compare loan and deposit
+    rates under separate ownership, common ownership with separate treasuries,
+    and common ownership with pooled liquidity. Both models build on
+    'antitrust'.
 License: CC0
 LazyLoad: yes
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.2
 Config/testthat/edition: 3
 Collate:
+    'CaseData.R'
     'financial-package.R'
     'FinancialArchitecture.R'
     'shared-beta-moments.R'
@@ -33,7 +35,10 @@ Collate:
     'BankClasses.R'
     'BankBalanceSheet.R'
     'BankRateGame.R'
+    'BankReporting.R'
     'BankEquilibrium.R'
     'BankCounterfactual.R'
     'BankRisk.R'
+    'ModelConstruction.R'
+    'Comparison.R'
 VignetteBuilder: knitr

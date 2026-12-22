@@ -7,3 +7,63 @@ Preserve uncommitted local changes and unrelated branches or worktrees.
 Preserve the package economic definitions and numerical validity checks when changing debt or pricing calculations.
 
 Test economic behavior and cross-package integration where relevant. Run proportionate checks and report what actually ran; distinguish ordinary checks from extended statistical validation.
+
+## oligopod dependency versioning
+
+- When a change to `antitrust` affects its public interface or behavior that
+  downstream packages rely on, increment its development version in
+  `DESCRIPTION` in the same commit. Reusing a version can cause R-universe
+  to install a stale binary that still satisfies the version requirement.
+- For each affected package, set the minimum `antitrust` version in
+  `DESCRIPTION` to the first version that provides the required behavior.
+  Use version floors for ordinary work. Update installer minima when needed.
+- Before interpreting integration failures, verify the installed version,
+  library path, and source revision or build provenance. Rebuild stale
+  dependencies and rerun the affected checks before changing model code
+  or test tolerances.
+
+## Shared ioverse practices
+
+### Issues and review
+
+- Use [oligopod/ioverse issues](https://github.com/oligopod/ioverse/issues)
+  for cross-package work, unresolved model limitations and decisions that
+  future maintainers will need. Search first. Link the affected repositories,
+  reproducer or evidence, decision rationale and completion criteria.
+  Record the resolving commit and checks on the issue.
+- Routine documentation, maintenance and straightforward fixes may go
+  directly to the maintained branch. For substantive changes to equilibrium
+  solvers, welfare calculations, estimation, mathematical derivations or
+  shared APIs, use a short-lived branch and a pull request, even for a
+  small diff. Link related issues with the full repository and issue number.
+- Before merging those changes, have an independent AI reviewer examine
+  the diff, assumptions, equations, edge cases and downstream effects.
+  Ask for an independent calculation or counterexample where feasible.
+  Record findings, responses and test evidence in the pull request.
+  Resolve material findings and verify relevant checks before merging.
+
+### Scientific checks
+
+- Add a permanent regression test for every confirmed economic bug.
+  Reproduce the failure before the fix and demonstrate the corrected
+  result against an independent identity, benchmark or invariant. Put
+  package-specific tests in the owning repository and cross-package
+  scenarios in ioverse. Report what ran, including skips and limitations.
+- Use low-resource antitrustBayes checks by default. Prefer small fixtures,
+  supplied parameters and fixed draws. Match draws by ID across scenarios.
+  Reserve Stan compilation, sampling and expensive recovery experiments
+  for explicitly requested work or designated extended runs.
+
+### Routine checks and breaking releases
+
+- Run focused tests locally. Use the Linux fast suite for ordinary changes
+  and R-universe for platform coverage. Keep extended tests weekly or
+  manual. Maintain existing Lean proofs without expanding their scope.
+- Use dependency version floors in DESCRIPTION. Avoid routine pin updates
+  or commits in unaffected repositories. Check the published version and
+  source revision of each changed package.
+- Reserve exact release inputs, staged publication and archive snapshots
+  for breaking changes that require coordinated updates. Follow the
+  [release procedure](https://github.com/oligopod/ioverse/blob/main/ci/release/README.md)
+  and verify each upstream stage before promoting dependents. Defer GitHub
+  Releases until CRAN publication.

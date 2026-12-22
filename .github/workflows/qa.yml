@@ -2,7 +2,7 @@ name: financial QA
 run-name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/') && format('release-certification-{0}', github.sha) || github.event_name == 'workflow_dispatch' && format('certification-{0}-{1}-{2}', inputs.release_certification, inputs.antitrust_release_sha, inputs.extended) || github.event_name }}
 on:
   push:
-  pull_request:
+    branches: ['release/**']
   schedule:
     - cron: '47 3 * * 0'
   workflow_dispatch:

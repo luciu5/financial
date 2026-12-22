@@ -47,7 +47,8 @@ Product 1's price goes from `r sprintf("%.2f", price_table$pre[1])` to
 `r sprintf("%+.2f", 100 * price_table$change[1] / price_table$pre[1])`%.
 The buyer now earns the margin on product 2 when customers switch to it.
 The simulation holds marginal costs fixed and lets the buyer set both prices
-while servicing both debt payments.
+while servicing both debt payments. The independent rival's price changes by
+`r sprintf("%+.2f", 100 * price_table$change[3] / price_table$pre[3])`%.
 
 The opening call to `calibrate_model()` uses `financial::model_spec("debt")`
 to select `financial::debt_fit()`. With only `ownerPre` supplied, it fits
@@ -59,9 +60,10 @@ both in product order.
 
 The input shares describe the product allocation conditional on the relevant
 market participation/default structure. In this example they sum to one. They
-are not a separate draw of the stochastic outside share. The Beta outside-share
-law is calibrated by the debt model using the observed prices and complete
-product margins. An ordinary unconditional inside-share vector is not a
+are not a separate draw of the stochastic outside share. The model uses observed prices and complete product
+margins to fit the distribution of that outside share. Here its Beta shape
+parameters are `r sprintf("%.5f", fit@parameters$shareOutParm[1])` and
+`r sprintf("%.5f", fit@parameters$shareOutParm[2])`. An ordinary unconditional inside-share vector is not a
 drop-in replacement for these observations.
 
 | Input | Meaning and unit |
@@ -103,6 +105,7 @@ default_table <- data.frame(
   survival_change = unname(u$delta_survival_mass)
 )
 buyer <- subset(default_table, firm == "1")
+rival <- subset(default_table, firm == "3")
 stopifnot(nrow(buyer) == 1L, is.finite(buyer$default_pre), is.finite(buyer$default_post))
 knitr::kable(default_table, digits = 5,
              caption = "Probabilities and post-minus-pre probability changes.")
@@ -115,8 +118,9 @@ Owner 1's default probability goes from
 Before the merger, owner 1 uses product 1's profits to service its own
 debt. Afterward, it uses profits from both products to service both
 obligations. Owner 2 no longer owes a separate payment, so its postmerger
-default probability is recorded as `NA`. The distribution of demand shocks
-stays fixed throughout the comparison.
+default probability is recorded as `NA`. Independent owner 3's probability
+changes by `r sprintf("%+.2f", 100 * rival$default_change)` percentage points.
+The distribution of demand shocks stays fixed throughout the comparison.
 
 For one market, the solvency cutoff is one minus the firm's debt divided
 by its conditional operating profit. With positive profit and no debt,
@@ -127,9 +131,10 @@ reports `NA` for the scalar cutoff. The sales-weighted outside share from
 
 The change in survival probability has the same magnitude and opposite sign.
 
-```{r debt-identities}
+```{r debt-identities, include=FALSE}
 defined <- is.finite(u$delta_default_prob) & is.finite(u$delta_survival_mass)
 stopifnot(
+  nrow(rival) == 1L, is.finite(rival$default_change),
   all(is.finite(price_table$post)),
   all(u$default_prob_post[is.finite(u$default_prob_post)] >= 0),
   all(u$default_prob_post[is.finite(u$default_prob_post)] <= 1),
@@ -138,10 +143,8 @@ stopifnot(
 )
 ```
 
-These assertions check extraction and probability accounting. They do not
-independently certify a profit-maximizing equilibrium. The package's economic
-tests additionally check the single-market default/Beta identities against
-independent calculations.
+The opposite changes in default and survival probabilities follow from their
+adding to one. `checkEquilibrium()` separately checks the pricing conditions.
 
 ## Numerical failures and supported limits
 

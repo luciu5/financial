@@ -1,3 +1,7 @@
+# financial 0.2.0.9004
+
+- Add Atlantic City property inputs and published debt simulations in casinos.
+
 # financial 0.2.0.9002
 
 - Report the instrument in bank rate tables. `compare()` now separates loan

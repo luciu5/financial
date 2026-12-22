@@ -20,7 +20,7 @@ risk. The difference between those two post-merger scenarios isolates the
 incremental effect of liquidity pooling on borrowers, depositors, and
 treasury shortfall costs.
 
-We construct a `BankFit` from illustrative point estimates. This example
+We construct a `BankFit` from illustrative point estimates. These values produce a large increase in loan rates and bring deposit rates to their floor, making it especially important to distinguish the effect of common ownership from the additional effect of pooling. This example
 requires `financial`, `antitrust`, and their dependencies, with no
 estimation, CmdStan installation, or posterior draws.
 

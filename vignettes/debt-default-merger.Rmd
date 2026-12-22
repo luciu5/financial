@@ -42,15 +42,18 @@ knitr::kable(price_table, digits = 4,
              caption = "Price levels and post-minus-pre changes (currency per unit).")
 ```
 
-Calibration uses the original owners as the baseline. Products 1 and 2
-then come under common ownership. To compare another merger, call
-`simulate()` on the original fit with a new `ownerPost` and, if needed,
-`debtPost`. Supply both vectors in the product order shown in the price table.
-The direct constructors `debt_fit()` and `logit.debt()` remain available.
+Product 1's price goes from `r sprintf("%.2f", price_table$pre[1])` to
+`r sprintf("%.2f", price_table$post[1])` per unit, a change of
+`r sprintf("%+.2f", 100 * price_table$change[1] / price_table$pre[1])`%.
+The buyer now earns the margin on product 2 when customers switch to it.
+The simulation holds marginal costs fixed and lets the buyer set both prices
+while servicing both debt payments.
 
-Read price changes as levels in the same currency as the input price; divide by
-the pre price for a proportional change. Do not interpret the merger as a change
-in marginal cost: debt affects conditional incentives through limited liability.
+The opening call to `calibrate_model()` uses `financial::model_spec("debt")`
+to select `financial::debt_fit()`. With only `ownerPre` supplied, it fits
+the original ownership structure. To compare another merger, reuse `fit`
+in `simulate()` and supply a new `ownerPost` and, if needed, `debtPost`,
+both in product order.
 
 ## Keep products, firms and payment units distinct
 
@@ -99,9 +102,21 @@ default_table <- data.frame(
   default_change = unname(u$delta_default_prob),
   survival_change = unname(u$delta_survival_mass)
 )
+buyer <- subset(default_table, firm == "1")
+stopifnot(nrow(buyer) == 1L, is.finite(buyer$default_pre), is.finite(buyer$default_post))
 knitr::kable(default_table, digits = 5,
              caption = "Probabilities and post-minus-pre probability changes.")
 ```
+
+Owner 1's default probability goes from
+`r signif(100 * buyer$default_pre, 4)`% before the merger to
+`r signif(100 * buyer$default_post, 4)`% afterward, a change of
+`r signif(100 * buyer$default_change, 4)` percentage points.
+Before the merger, owner 1 uses product 1's profits to service its own
+debt. Afterward, it uses profits from both products to service both
+obligations. Owner 2 no longer owes a separate payment, so its postmerger
+default probability is recorded as `NA`. The distribution of demand shocks
+stays fixed throughout the comparison.
 
 For one market, the solvency cutoff is one minus the firm's debt divided
 by its conditional operating profit. With positive profit and no debt,
@@ -110,19 +125,7 @@ the model integrates the joint probability of covering the payment and
 reports `NA` for the scalar cutoff. The sales-weighted outside share from
 `calcShares(outSideOnly = TRUE)` serves a different purpose in pricing.
 
-The probability columns use the interval 0 to 1; multiply a change by 100 to
-report percentage points. A negative default change is a reduction in the
-reported default probability. The survival-mass change has the opposite sign.
-Owner `"2"` is absorbed, so its post value and its difference are `NA`, not zero.
-The surviving owner's post portfolio includes both merging products, whereas
-its pre comparison is that owner's own pre portfolio. This is a firm-indexed
-comparison, not a portfolio-matched causal decomposition.
-
-In this example the merging owner benefits from pooled conditional profits;
-the table supplies the calculated sign. Other inputs need not produce the same
-price or default-risk direction. The calibrated Beta law stays fixed in this
-single-step calculation. Changing ownership or payment exposure is different
-from introducing a new uncertainty primitive.
+The change in survival probability has the same magnitude and opposite sign.
 
 ```{r debt-identities}
 defined <- is.finite(u$delta_default_prob) & is.finite(u$delta_survival_mass)
@@ -151,12 +154,11 @@ economic validation. Debt calibration requires every product margin to be finite
 
 | Operation | Debt family |
 | --- | --- |
-| Construct from observed inputs | `debt_fit()`; legacy inner-model route `logit.debt()` |
+| Construct from observed inputs | `calibrate_model(financial::model_spec("debt"), ...)` calls `financial::debt_fit()`. The legacy `logit.debt()` constructor returns the inner model. |
 | One fitted-state scenario | `simulate()` with ownership/payment exposure changes |
 | Sequential paths | `simulate_steps()` is unsupported |
 | Switch model/uncertainty primitives | `respecify()` is unsupported; no generic uncertainty-step workflow |
 
-There is no general `calibrate()`/`specify()` registry route for this family.
 See `?financial::logit.debt` for arguments and `?financial::"DebtFit-lifecycle"`
 for the lifecycle contract. For the companion bank pricing and liquidity
 pooling model, read

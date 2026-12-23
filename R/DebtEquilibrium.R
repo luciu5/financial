@@ -209,6 +209,39 @@ NULL
     list(g = g, h = h)
 }
 
+# Refine the joint fit on comparable scales. A small change in the raw
+# objective can stop L-BFGS-B before it resolves the Beta concentration.
+.debt_refine_beta <- function(first, criterion, lower, upper, nMarkets) {
+    slopes <- seq_len(nMarkets)
+    shape <- first$par[-slopes]
+    start <- c(log(-first$par[slopes]), log(shape[1] / shape[2]), log(sum(shape)))
+    unpack <- function(z) {
+        # Avoid a log/exp round trip at the original parameter bounds.
+        if (identical(z, start)) return(first$par)
+        odds <- z[nMarkets + 1L]
+        concentration <- exp(z[nMarkets + 2L])
+        c(-exp(z[slopes]), concentration * stats::plogis(c(odds, -odds)))
+    }
+    objective <- function(z) {
+        theta <- unpack(z)
+        if (any(!is.finite(theta)) || any(theta < lower) || any(theta > upper)) return(Inf)
+        # A trial may have unresolved solvent mass even when the first fit is
+        # valid. Reject that trial without relaxing the model's error checks.
+        tryCatch(criterion(theta),
+                 financial_zero_survival = function(e) Inf,
+                 financial_integration_failure = function(e) Inf,
+                 financial_equilibrium_failure = function(e) Inf)
+    }
+    refined <- stats::optim(start, objective, method = "Nelder-Mead",
+                            control = list(maxit = 5000, reltol = 1e-12))
+    if (refined$convergence == 0L && is.finite(refined$value) &&
+        refined$value <= first$value) {
+        refined$par <- unpack(refined$par)
+        return(refined)
+    }
+    first
+}
+
 #' @rdname LogitDebt-methods
 #' @export
 setMethod(
@@ -317,7 +350,10 @@ setMethod(
             control = object@control.slopes
         )
 
-        if (minTheta$convergence != 0 && all(is.finite(minTheta$par))) {
+        if (all(is.na(shareOutParm)) && all(is.finite(minTheta$par)) &&
+            is.finite(minTheta$value)) {
+            minTheta <- .debt_refine_beta(minTheta, minD, lowerB, upperB, nMarkets)
+        } else if (minTheta$convergence != 0 && all(is.finite(minTheta$par))) {
             # Support boundaries can make finite-difference L-BFGS line
             # searches fail. Re-optimize the same criterion without gradients
             # in positive magnitudes; retain exactly the same parameter bounds.

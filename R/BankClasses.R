@@ -9,7 +9,8 @@ setClass("BankMarket", contains="Antitrust", slots=c(result="list"))
 
 #' A fitted bank liquidity model
 #'
-#' Stores parameter draws and observed inputs for the paper's merger experiments.
+#' Stores parameter draws and observed inputs for the merger experiments in \insertCite{bankLiquidity;textual}{financial}.
+#' @references \insertAllCited{}
 #' @name BankFit-class
 #' @export
 setClass("BankFit", contains="FinancialFit")

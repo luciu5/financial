@@ -15,10 +15,8 @@ and output changes by property and market under no debt (Base),
 unchanged payments (Fixed) and updated payments (Observed).
 }
 \source{
-Taragin, Wallace and Watkins (2025), Financial Structure and Mergers,
-Finance and Economics Discussion Series 2025-080, Section 4,
-Tables 4 and 5 and Appendix E.5.
-\url{https://www.federalreserve.gov/econres/feds/files/2025080pap.pdf}
+\insertCite{debt2025;textual}{financial}, Section 4, Tables 4 and 5 and Appendix E.5,
+supplied the data and benchmarks. The published article is \insertCite{debt2026;textual}{financial}.
 }
 \usage{
 casinos
@@ -57,7 +55,7 @@ three markets outside Atlantic City, the market studied here.
 \href{https://www.ftc.gov/system/files/documents/cases/1910158c4721eldoradofinalorder.pdf}{FTC order}.
 }
 \examples{
-# Taragin, Wallace and Watkins, Table 5. Reweight by postmerger wagers.
+# Taragin et al. (2025), Table 5. Reweight by postmerger wagers.
 d <- casinos
 effects <- attr(d, "effects")
 paasche <- function(game, p, s) {
@@ -71,6 +69,9 @@ with(d, rbind(slots = paasche("slots", slotPrice, slotShare),
               tables = paasche("tables", tablePrice, tableShare)))
 # Sum payments once per property across both games.
 aggregate(cbind(debtPre, debtPost) ~ ownerPost, d, sum)
+}
+\references{
+\insertAllCited{}
 }
 \seealso{
 \code{\link{debt_fit}}

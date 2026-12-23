@@ -1,5 +1,6 @@
 ---
 title: "Bank merger rates and liquidity pooling"
+bibliography: ../inst/REFERENCES.bib
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Bank merger rates and liquidity pooling}
@@ -13,7 +14,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 When banks A and B merge, how much of the change in loan and deposit
 rates comes from common ownership, and how much comes from pooling
-liquidity? Start with three independent banks operating in two local
+liquidity? The exercise uses the liquidity model in @bankLiquidity. Start with three independent banks operating in two local
 markets. Compare rates when A and B price jointly while keeping separate
 treasuries, then let the merged bank pool its liquid buffers and funding
 risk. The difference between those two post-merger scenarios isolates the
@@ -153,3 +154,5 @@ footprint, and pass prior-year county participation innovations via
 `history` to test sensitivity to historical shock dependence. See
 `?bank_fit`, `?BankFit-lifecycle`, and [Debt, default risk, and one merger](https://github.com/luciu5/financial/blob/main/vignettes/debt-default-merger.Rmd)
 for the companion limited-liability model.
+
+## References

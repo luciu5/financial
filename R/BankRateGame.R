@@ -335,8 +335,11 @@ history_for_markets <- function(history, map) {
   list(L=rule("L"),D=rule("D"))
 }
 
-#' Solve a single bank merger draw from the paper's indexed data
+#' Solve a single bank merger draw from indexed data
 #'
+#' The model follows \insertCite{bankLiquidity;textual}{financial}.
+#'
+#' @references \insertAllCited{}
 #' @param data,panel Selected-year Stan data and matching bank-county panel.
 #' @param params Named parameter vector including gamma_kappa.
 #' @param pair Buyer and target integer bank IDs in the Stan data.

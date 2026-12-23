@@ -5,5 +5,8 @@
 \alias{BankFit-class}
 \title{A fitted bank liquidity model}
 \description{
-Stores parameter draws and observed inputs for the paper's merger experiments.
+Stores parameter draws and observed inputs for the merger experiments in \insertCite{bankLiquidity;textual}{financial}.
+}
+\references{
+\insertAllCited{}
 }

@@ -2,7 +2,7 @@
 % Please edit documentation in R/BankRateGame.R
 \name{bank_merger_draw}
 \alias{bank_merger_draw}
-\title{Solve a single bank merger draw from the paper's indexed data}
+\title{Solve a single bank merger draw from indexed data}
 \usage{
 bank_merger_draw(
   data,
@@ -34,5 +34,8 @@ The calibrated game, pre-merger and scenario solutions, annual dollar
 savings, combined assets and savings in basis points of combined assets.
 }
 \description{
-Solve a single bank merger draw from the paper's indexed data
+The model follows \insertCite{bankLiquidity;textual}{financial}.
+}
+\references{
+\insertAllCited{}
 }

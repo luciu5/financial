@@ -1,5 +1,6 @@
 ---
 title: "Debt, default risk, and one merger"
+bibliography: ../inst/REFERENCES.bib
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Debt, default risk, and one merger}
@@ -13,7 +14,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 
 Two firms each owe the same payment. If one buys the other and takes
 on both obligations, how do prices and default probabilities change?
-Under limited liability, a leveraged firm ignores losses in demand states
+In the model of @debt2026, a leveraged firm has limited liability and ignores losses in demand states
 where it defaults, skewing its pricing incentives toward survival states.
 Merging pools operating profits and debt obligations across both products,
 shifting both optimal prices and default risk. Here we hold each product's
@@ -166,3 +167,5 @@ See `?financial::logit.debt` for arguments and `?financial::"DebtFit-lifecycle"`
 for the lifecycle contract. For the companion bank pricing and liquidity
 pooling model, read
 [Bank merger rates and liquidity pooling](https://github.com/luciu5/financial/blob/main/vignettes/bank-liquidity-merger.Rmd).
+
+## References

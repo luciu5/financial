@@ -71,8 +71,11 @@
   list(data=d,panel=panel,labels=labels)
 }
 
-#' Fit the paper's bank liquidity model from supplied parameter draws
+#' Fit the bank liquidity model from supplied parameter draws
 #'
+#' The model follows \insertCite{bankLiquidity;textual}{financial}.
+#'
+#' @references \insertAllCited{}
 #' @param parameters Named point estimates, a matrix or data frame of draws,
 #'   or a CmdStan fit. Supply gamma_kappa for the asset-scaled shortfall cost.
 #' @param data Selected-year Stan data from stability. Alternatively use one

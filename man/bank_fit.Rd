@@ -2,7 +2,7 @@
 % Please edit documentation in R/BankCounterfactual.R
 \name{bank_fit}
 \alias{bank_fit}
-\title{Fit the paper's bank liquidity model from supplied parameter draws}
+\title{Fit the bank liquidity model from supplied parameter draws}
 \usage{
 bank_fit(
   parameters,
@@ -32,5 +32,8 @@ and balances to dollars. rate_scale and balance_scale specify other units.}
 A BankFit. Simulate the fit with a pair of holding-company IDs.
 }
 \description{
-Fit the paper's bank liquidity model from supplied parameter draws
+The model follows \insertCite{bankLiquidity;textual}{financial}.
+}
+\references{
+\insertAllCited{}
 }

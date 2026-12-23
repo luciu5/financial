@@ -12,9 +12,10 @@
 #'
 #' Rounded shares may not sum to one. The example assumes slot margins of
 #' one for the merging parties. Six other slot margins and the table game
-#' margin for Bally's are unavailable. Fitting this two-market model with
-#' \code{debt_fit} requires complete margins and a distribution for the
-#' outside share.
+#' margin for Bally's are unavailable. The Atlantic City example in
+#' \code{vignette("debt-default-merger", package = "financial")} fits these
+#' inputs directly with independent uniform outside shares and compares the
+#' resulting merger forecasts with Table 5.
 #'
 #' The example uses postmerger quantities to weight the simulated price
 #' changes in Tables 4 and 5 (a Paasche index). With no debt, fixed payments

@@ -38,7 +38,7 @@ logit.debt(
 be between 0 and 1.}
 
 \item{margins}{A length k vector of product margins in proportions
-(bounded between 0 and 1). Use \code{NA} for unobserved margins in a single market with a fixed outside-share law.}
+(bounded between 0 and 1). Use \code{NA} for unobserved margins in one or two markets with a fixed outside-share law.}
 
 \item{ownerPre}{A length k vector whose values indicate which firm
 produced a product pre-merger.}
@@ -187,7 +187,12 @@ solutions. With several reported margins, calibration minimizes squared
 proportional-margin errors over the reported products. All products enter
 profits and pricing conditions. The supplied margins retain their missing
 values. Use \code{\link[antitrust:Margins-Methods]{antitrust::calcMargins()}} to obtain fitted values.
-Multiple markets or an estimated outside-share law require complete margins.
+With two markets, supply the same product IDs in both markets. The two
+market-specific markups for each owner share a solvency condition. The
+fit minimizes squared errors on reported proportional margins subject to
+all pricing equations and nonnegative costs. It requires local identification
+of both price slopes. More than two markets or an estimated outside-share
+law require complete margins.
 }
 
 \examples{

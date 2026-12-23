@@ -78,6 +78,27 @@ NULL
     if (sum(pmax(profit, 0)) <= debt) {
         .debt_stop("zero_survival", "default conditioning has zero solvent probability")
     }
+    if (!risk && n == 2L && all(shape == 1) && all(profit >= 0)) {
+        # Integrate over the solvent part of the uniform unit square. At
+        # outside share u in the first market, the second ranges from 0 to
+        # v. Between cutoff crossings each integrand is at most cubic, so
+        # two-point Gauss integration on each interval is exact.
+        axis <- order(profit)
+        a <- profit[axis[1]]
+        b <- profit[axis[2]]
+        surplus <- sum(profit) - debt
+        edges <- c(0, 1)
+        if (a > 0) edges <- sort(unique(pmax(0, pmin(1, c(edges, (surplus - b) / a, surplus / a)))))
+        half <- diff(edges) / 2
+        mid <- edges[-length(edges)] + half
+        u <- c(mid - half / sqrt(3), mid + half / sqrt(3))
+        weight <- rep(half, 2)
+        v <- pmin(1, pmax(0, (surplus - a * u) / b))
+        g <- c(sum(weight * (1-u) * v), sum(weight * v * (1-v/2)))
+        h <- c(sum(weight * u * (1-u) * v), sum(weight * v^2 * (.5-v/3)))
+        if (any(g <= 0)) .debt_stop("integration_failure", "positive solvent mass could not be resolved numerically")
+        return(list(g = g[order(axis)], h = h[order(axis)]))
+    }
     # A single market has a scalar default boundary. Integrate the upper
     # tail directly so small risks are not lost to cancellation.
     if (risk && n == 1L) {
@@ -344,6 +365,7 @@ setMethod(
     signature = "LogitDebt",
     definition = function(object) {
         if (anyNA(object@margins)) {
+            if (length(unique(object@marketID)) == 2L) return(.debt_partial_two_market(object))
             return(.debt_partial_one_market(object))
         }
         nMarkets <- length(unique(object@marketID))
@@ -668,7 +690,8 @@ setMethod(
     signature = "LogitDebt",
     definition = function(object, preMerger = TRUE) {
         if (preMerger && anyNA(object@margins)) {
-            fitted <- .debt_partial_one_market(object, -1 / object@slopes$alpha)
+            partial_fit <- if (length(unique(object@marketID)) == 2L) .debt_partial_two_market else .debt_partial_one_market
+            fitted <- partial_fit(object, -1 / object@slopes$alpha)
             return(stats::setNames(fitted@mcPre, object@labels))
         }
         if (preMerger) {

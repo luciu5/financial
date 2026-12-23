@@ -1,3 +1,7 @@
+# financial 0.2.0.9006
+
+- Calibrate two-market debt models with partial margins and a fixed outside-share law. The debt guide compares Atlantic City merger forecasts with Table 5.
+
 # financial 0.2.0.9005
 
 - Document the decision and official record for Eldorado/Caesars.

@@ -36,7 +36,7 @@ test_that("partial debt fits distinguish identification, invalid observations an
     expect_error(do.call(debt_fit, args), "non-finite margins")
     args$margins[1] <- .4
     args$marketID <- c("slots", "tables", "slots")
-    expect_error(do.call(debt_fit, args), "one market")
+    expect_error(do.call(debt_fit, args), "matched product IDs")
 })
 
 test_that("noisy observed margins determine the fixed-law least-squares slope", {
@@ -63,4 +63,70 @@ test_that("a concentrated fixed law retains its root across low-survival trials"
         debtPre = .3 * s * markup, shareOutParm = c(1000, 1000))
     expect_equal(fit@parameters$alpha, -.5, tolerance = 1e-7)
     expect_equal(unname(calcMC(fit)), prices - markup, tolerance = 1e-7)
+})
+
+test_that("two coupled markets recover slopes from one margin per market", {
+    # Equal profit per market and debt equal to one market's profit imply
+    # solvency at U1 + U2 < 1. Sales-weighted inside demand is 3/4 there.
+    s <- c(.4, .6)
+    k <- c(1, 2)
+    markup <- as.numeric(outer(k, 1 / (1 - .75 * s)))
+    prices <- c(3, 5, 4, 6)
+    args <- list(prices = prices, shares = rep(s, each = 2),
+        ownerPre = rep(c("a", "b"), each = 2), ownerPost = rep("ab", 4),
+        productID = rep(c("x", "y"), each = 2), marketID = rep(c("s", "t"), 2),
+        margins = markup / prices, debtPre = c(markup[1]*s[1], 0, markup[3]*s[2], 0),
+        mktSize = c(1, .5), density = "uniform")
+    args$margins[c(2, 3)] <- NA_real_
+    fit <- do.call(debt_fit, args)
+    expect_equal(-1 / fit@parameters$alpha, k, tolerance = 1e-6)
+    expect_identical(fit@observed$margins, args$margins)
+    expect_equal(unname(calcMC(fit)), prices - markup, tolerance = 1e-6)
+    expect_equal(unname(calcMargins(fit)), markup / prices, tolerance = 1e-6)
+    args$debtPre[] <- 0
+    args$density <- "beta"
+    args$shareOutParm <- c(2, 3)
+    # At zero debt the sales-weighted inside share is (b + 1)/(a + b + 1).
+    beta_markup <- as.numeric(outer(k, 1 / (1 - (4/6) * s)))
+    args$margins <- beta_markup / prices
+    args$margins[c(2, 3)] <- NA_real_
+    expect_equal(-1 / do.call(debt_fit, args)@parameters$alpha, k, tolerance = 1e-6)
+    args$margins <- c(.4, NA, .35, NA)
+    expect_error(do.call(debt_fit, args), "locally identify")
+    args$debtPre[1] <- 100
+    expect_error(do.call(debt_fit, args), "no solvent markup")
+})
+
+test_that("rounded casino inputs recover independent constrained equilibrium forecasts", {
+    d <- casinos
+    market_size <- attr(d, "marketSize")
+    games <- names(market_size)
+    expect_equal(market_size[games], c(slots = 25000, tables = 5000))
+    expect_identical(attr(market_size, "units"), "millions of US dollars wagered")
+    expect_equal(d$property[which(d$slotMargin == 1)], c("Harrahs", "Tropicana", "Caesars"))
+    expect_equal(sum(is.na(d$slotMargin)), 6)
+    expect_identical(d$property[is.na(d$tableMargin)], "Ballys")
+    fixed <- debt_fit(c(d$slotPrice, d$tablePrice),
+        c(d$slotShare / sum(d$slotShare), d$tableShare / sum(d$tableShare)),
+        c(d$slotMargin, d$tableMargin), ownerPre = rep(d$ownerPre, 2),
+        ownerPost = rep(d$ownerPost, 2), marketID = rep(games, each = nrow(d)),
+        productID = rep(d$property, 2), mktSize = market_size[games],
+        debtPre = c(d$debtPre, numeric(9)), density = "uniform")
+    m <- fixed@model
+    expect_equal(sum(is.na(fixed@observed$margins)), 7)
+    expect_equal(-1 / fixed@parameters$alpha, c(.069602615, .062135351), tolerance = 1e-6)
+    expect_equal(unname(m@mcPre[m@productID == "Harrahs" & m@marketID == "slots"]), 0,
+        tolerance = 1e-8)
+    expect_true(all(m@mcPre >= 0))
+    expect_lt(max(abs((m@prices - m@mcPre)/m@prices - calcMargins(fixed))), 1e-6)
+    post <- d$debtPost[match(m@productID, d$property)] * (m@marketID == "slots")
+    updated <- simulate(fixed, debtPost = post)
+    index <- function(fit) {
+        q <- calcShares(fit, FALSE, insideOnly = TRUE)
+        m <- fit@model
+        100 * (tapply(m@pricePost*q, m@marketID, sum) /
+            tapply(m@pricePre*q, m@marketID, sum) - 1)
+    }
+    expect_equal(as.numeric(index(fixed)), c(3.6626758, .9521646), tolerance = 1e-5)
+    expect_equal(as.numeric(index(updated)), c(5.273122, 1.0161141), tolerance = 1e-5)
 })

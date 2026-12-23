@@ -14,6 +14,8 @@ casinos <- data.frame(
   tableMargin = c(51.1,40.7,62,48.9,38.5,30.1,37,33.9,NA)/100,
   stringsAsFactors = FALSE)
 casinos$ownerPost <- with(casinos, ifelse(ownerPre == "Eldorado", "Caesars", ownerPre))
+attr(casinos, "marketSize") <- structure(c(slots = 25000, tables = 5000),
+  units = "millions of US dollars wagered")
 # Rows in Table 5 follow the same property order in both markets.
 effects <- rbind(
   c(.63,.91,1.20,2.46,4.09,5.40), c(8.66,9.26,13.02,-5.95,-5.79,-8.47),

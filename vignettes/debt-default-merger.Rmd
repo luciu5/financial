@@ -71,7 +71,7 @@ drop-in replacement for these observations.
 | --- | --- |
 | `prices` | Currency per physical product unit |
 | `shares` | Product quantity shares under the debt model's conditioning |
-| `margins` | `(price - marginal cost) / price`, one finite proportion per product |
+| `margins` | `(price - marginal cost) / price`, proportional margin per product; use `NA` for unobserved margins with a fixed law in one or two markets |
 | `mktSize` | One physical market-size scale per market, consistent with profit/payment levels |
 | `debtPre`, `debtPost` | Currency payment contributions on product rows, summed by owner |
 | `ownerPre`, `ownerPost` | Product-row firm identifiers in each scenario |
@@ -147,6 +147,83 @@ stopifnot(
 The opposite changes in default and survival probabilities follow from their
 adding to one. `checkEquilibrium()` separately checks the pricing conditions.
 
+## Atlantic City slots and table games
+
+Table 4 of @debt2025 gives prices and wager shares
+for nine casinos in two markets. Appendix E.5 assumes approximately zero
+slot marginal costs and supplies slot margins for the merging properties.
+Use 100% slot margin targets for those three properties and leave rivals'
+slot margins and Bally's table margin missing. Fix the outside shares to
+independent uniform distributions. The two markets have separate price
+slopes, but a casino's earnings from both games cover the same debt payment.
+
+```{r casino-fit}
+d <- financial::casinos
+market_size <- attr(d, "marketSize")
+games <- names(market_size)
+casino_fit <- function(payment) {
+    # Within-market wager shares sum to one. Payment and handle are in millions.
+    financial::debt_fit(prices = c(d$slotPrice, d$tablePrice),
+        shares = c(d$slotShare / sum(d$slotShare), d$tableShare / sum(d$tableShare)),
+        margins = c(d$slotMargin, d$tableMargin), marketID = rep(games, each = nrow(d)),
+        productID = rep(d$property, 2), ownerPre = rep(d$ownerPre, 2),
+        ownerPost = rep(d$ownerPost, 2), mktSize = market_size[games],
+        debtPre = c(payment, numeric(nrow(d))), density = "uniform")
+}
+base <- casino_fit(numeric(nrow(d)))
+fixed <- casino_fit(d$debtPre)
+# simulate() follows the fitted product order. Assign each payment once.
+model <- fixed@model
+updated <- d$debtPost[match(model@productID, d$property)] * (model@marketID == "slots")
+observed <- antitrust::simulate(fixed, debtPost = updated)
+price_index <- function(fit) {
+    m <- fit@model
+    q <- antitrust::calcShares(fit, FALSE, insideOnly = TRUE)
+    tapply(seq_along(q), m@marketID, function(i) {
+        100 * (sum(m@pricePost[i] * q[i]) / sum(m@pricePre[i] * q[i]) - 1)
+    })
+}
+```
+
+The Paasche index weights prices by postmerger wagers within each game.
+Compare it with the same index reconstructed from Table 5's property-level
+price and output changes. The paper uses separate standard Logit models for
+its no-debt baseline. The zero-debt fit here keeps outside-share uncertainty.
+
+```{r casino-comparison}
+paper <- attr(d, "effects")
+comparison <- do.call(rbind, lapply(c("Base", "Fixed", "Observed"), function(scenario) {
+    fit <- switch(scenario, Base = base, Fixed = fixed, Observed = observed)
+    benchmark <- sapply(games, function(game) {
+        z <- paper[paper$market == game, ]
+        id <- match(z$property, d$property)
+        p <- if (game == "slots") d$slotPrice[id] else d$tablePrice[id]
+        s <- if (game == "slots") d$slotShare[id] else d$tableShare[id]
+        q <- s * (1 + z[[paste0("output", scenario)]])
+        100 * weighted.mean(z[[paste0("price", scenario)]], p * q)
+    })
+    data.frame(scenario, game = games, fitted = price_index(fit)[games],
+               reconstructed = benchmark[games], row.names = NULL)
+}))
+knitr::kable(comparison, digits = 2,
+    col.names = c("Debt scenario", "Game", "Fitted change (%)", "Reconstructed from Table 5 (%)"))
+```
+
+The updated payments raise slot prices more than fixed payments in both
+calculations. To see why a supplied 100% margin can have a fitted value below
+100%, inspect the merging properties. Harrah's and Caesars have the same
+owner before the merger, so they share a dollar markup within a market.
+Their slot prices differ, which prevents both fitted proportional margins
+from equaling one.
+
+```{r casino-targets}
+party_slots <- with(d, property[slotMargin %in% 1])
+i <- which(model@marketID == "slots" & model@productID %in% party_slots)
+knitr::kable(data.frame(property = model@productID[i],
+    supplied = fixed@observed$margins[i], fitted = unname(antitrust::calcMargins(fixed)[i])),
+    digits = 3)
+```
+
 ## Numerical failures and supported limits
 
 Undefined default conditioning raises `financial_zero_survival`; quadrature
@@ -154,9 +231,7 @@ that fails its error bounds raises `financial_integration_failure`; unverified
 calibration or price roots raise `financial_equilibrium_failure`. Inspect the
 condition and input units before interpreting a failed scenario. Finite prices
 alone are not a certificate, and matching an invalid historical result is not
-economic validation. With a fixed outside-share law in one market, the model can recover
-firm markups from partial margin data. Estimating the outside-share law or
-fitting several markets requires complete margins.
+economic validation. With a fixed outside-share law, the model can recover firm markups from partial margin data in one or two markets. Estimating the outside-share law or fitting more than two markets requires complete margins.
 
 | Operation | Debt family |
 | --- | --- |

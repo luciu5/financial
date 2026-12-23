@@ -23,7 +23,7 @@
 #'   be between 0 and 1.
 #' @param prices A length k vector of product prices.
 #' @param margins A length k vector of product margins in proportions
-#'   (bounded between 0 and 1). Use `NA` for unobserved margins in a single market with a fixed outside-share law.
+#'   (bounded between 0 and 1). Use `NA` for unobserved margins in one or two markets with a fixed outside-share law.
 #' @param ownerPre A length k vector whose values indicate which firm
 #'   produced a product pre-merger.
 #' @param ownerPost A length k vector whose values indicate which firm
@@ -88,7 +88,12 @@
 #' proportional-margin errors over the reported products. All products enter
 #' profits and pricing conditions. The supplied margins retain their missing
 #' values. Use [antitrust::calcMargins()] to obtain fitted values.
-#' Multiple markets or an estimated outside-share law require complete margins.
+#' With two markets, supply the same product IDs in both markets. The two
+#' market-specific markups for each owner share a solvency condition. The
+#' fit minimizes squared errors on reported proportional margins subject to
+#' all pricing equations and nonnegative costs. It requires local identification
+#' of both price slopes. More than two markets or an estimated outside-share
+#' law require complete margins.
 #'
 #' @param control.cub A list of [cubature::cubintegrate()] control
 #'   parameters used for the multi-market, non-uniform-density outside-share
@@ -173,10 +178,16 @@ logit.debt <- function(prices, shares, margins,
             paste(which(invalid), collapse = ", ")))
     }
     if (any(missing_margin) && (all(missing_margin) || anyNA(shareOutParm) ||
-        length(unique(marketID)) != 1L)) {
-        .debt_stop("equilibrium_failure", paste0("partial margins require one market, a fixed outside-share law, ",
+        length(unique(marketID)) > 2L)) {
+        .debt_stop("equilibrium_failure", paste0("partial margins require one or two markets, a fixed outside-share law, ",
             "and at least one observed margin; missing product positions: ",
             paste(which(missing_margin), collapse = ", ")))
+    }
+
+    two_market_partial <- any(missing_margin) && length(unique(marketID)) == 2L
+    if (two_market_partial &&
+        (missing(productID) || length(prices) %% 2L != 0L)) {
+        .debt_stop("equilibrium_failure", "two-market partial calibration requires matched product IDs in both markets")
     }
 
     if (missing(productID)) {
@@ -197,7 +208,12 @@ logit.debt <- function(prices, shares, margins,
         parmsStart <- c(as.numeric(parmsStart), 4, 4)
     }
 
-    mktData <- mktData[with(mktData, order(ownerPre, productID, marketID)), ]
+    row_order <- with(mktData, order(ownerPre, productID, marketID))
+    if (two_market_partial) {
+        priceStart <- priceStart[row_order]
+        if (!missing(labels)) labels <- labels[row_order]
+    }
+    mktData <- mktData[row_order, ]
 
     if (missing(labels)) labels <- with(mktData, paste(ownerPre, productID, marketID, sep = ":"))
     nMarkets <- length(unique(marketID))
@@ -238,7 +254,8 @@ logit.debt <- function(prices, shares, margins,
     result <- calcSlopes(result)
 
     ## Calculate marginal cost
-    result@mcPre <- calcMC(result, TRUE)
+    # The joint two-market fit already solved and verified pre-merger costs.
+    if (!two_market_partial) result@mcPre <- calcMC(result, TRUE)
     result@mcPost <- calcMC(result, FALSE)
 
     ## Solve Non-Linear System for Price Changes

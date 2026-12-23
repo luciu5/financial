@@ -117,9 +117,11 @@ finite prices alone are not an equilibrium certificate.
 
 ## Model notes and contributor checks
 
-In a single market with a fixed outside-share law, `debt_fit()` fits the observed margins
-and solves for all products’ markups. Multiple markets and an estimated outside-share
-law require complete margins.
+With a fixed outside-share law, `debt_fit()` can fit one or two markets with
+partially observed margins. The two-market fit solves each owner's pricing
+equations jointly. The [debt guide](vignettes/debt-default-merger.Rmd) applies
+this to Atlantic City slots and table games. More than two markets or an
+estimated outside-share law require complete margins.
 Undefined default conditioning raises `financial_zero_survival`, and
 quadrature that fails its error bounds raises `financial_integration_failure`.
 Historical multi-market diagnostic cases are documented in

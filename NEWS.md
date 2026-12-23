@@ -1,3 +1,7 @@
+# financial 0.2.0.9007
+
+- Partial-margin debt fits respect changes of currency units. Sorting debt-model inputs now keeps product labels and solver starting prices aligned.
+
 # financial 0.2.0.9006
 
 - Calibrate two-market debt models with partial margins and a fixed outside-share law. The debt guide compares Atlantic City merger forecasts with Table 5.

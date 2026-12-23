@@ -1,7 +1,7 @@
 Package: financial
 Type: Package
 Title: Counterfactual Analysis of Mergers, Default Risk, and Liquidity Pooling
-Version: 0.2.0.9006
+Version: 0.2.0.9007
 URL: https://github.com/luciu5/financial
 BugReports: https://github.com/luciu5/financial/issues
 Date: 2026-12-21

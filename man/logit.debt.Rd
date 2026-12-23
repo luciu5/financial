@@ -57,7 +57,8 @@ equals \code{debtPre}.}
 product is sold in.}
 
 \item{productID}{A length k vector whose values indicate a product's
-identity.}
+identity. When omitted, occurrences are numbered within owner and market
+in input order. Two-market partial fits require explicit matched IDs.}
 
 \item{mktSize}{A length m vector equal to market size. If shares sum to
 one, this also equals the size of the market.
@@ -76,7 +77,8 @@ information to calibrate \code{shape1} and \code{shape2}. If \code{"uniform"}, t
 \code{shape1 = shape2 = 1}.}
 
 \item{normIndex}{An integer specifying the product index against which
-the mean values of all other products in a market are normalized.}
+the mean values of all other products in a market are normalized, in
+the fitted product order (sorted by pre-merger owner and product ID).}
 
 \item{focal}{An integer (default 1) indicating which market is the
 "focal" market.}

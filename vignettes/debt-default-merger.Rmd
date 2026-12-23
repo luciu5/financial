@@ -154,7 +154,9 @@ that fails its error bounds raises `financial_integration_failure`; unverified
 calibration or price roots raise `financial_equilibrium_failure`. Inspect the
 condition and input units before interpreting a failed scenario. Finite prices
 alone are not a certificate, and matching an invalid historical result is not
-economic validation. Debt calibration requires every product margin to be finite.
+economic validation. With a fixed outside-share law in one market, the model can recover
+firm markups from partial margin data. Estimating the outside-share law or
+fitting several markets requires complete margins.
 
 | Operation | Debt family |
 | --- | --- |

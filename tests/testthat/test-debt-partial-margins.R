@@ -51,3 +51,16 @@ test_that("noisy observed margins determine the fixed-law least-squares slope", 
     expect_equal(fit@parameters$alpha, -1/k, tolerance = 1e-7)
     expect_equal(unname(calcMargins(fit)), k * multiplier, tolerance = 1e-7)
 })
+
+test_that("a concentrated fixed law retains its root across low-survival trials", {
+    # At cutoff .7, a symmetric Beta(1000,1000) puts effectively all mass
+    # below the threshold. Trial markups near insolvency have tiny mass.
+    s <- c(.2, .3, .5)
+    prices <- c(6, 7, 8)
+    markup <- 2 / (1 - s * (1 - 1000/2001))
+    fit <- debt_fit(prices, s, c(markup[1] / prices[1], NA, NA),
+        ownerPre = letters[1:3], ownerPost = c("a", "a", "c"),
+        debtPre = .3 * s * markup, shareOutParm = c(1000, 1000))
+    expect_equal(fit@parameters$alpha, -.5, tolerance = 1e-7)
+    expect_equal(unname(calcMC(fit)), prices - markup, tolerance = 1e-7)
+})

@@ -260,15 +260,25 @@ NULL
     }
     owner <- factor(object@ownerPre)
     firm_share <- as.numeric(tapply(share, owner, sum))
-    debt <- as.numeric(tapply(object@debtPre, owner, sum))
+    debt <- as.numeric(tapply(object@debtPre, owner, sum, na.rm = TRUE))
     max_markup <- as.numeric(tapply(price, owner, min))
     min_markup <- debt / (size * firm_share)
     if (any(min_markup >= max_markup)) {
         .debt_stop("equilibrium_failure", "no solvent markup is compatible with nonnegative costs")
     }
     implied_k <- function(d, f) {
-        moments <- .debt_survival_moments(size * firm_share[f] * d, debt[f], object@shareOutParm)
-        d * (1 - firm_share[f] * (1 - moments$h / moments$g))
+        # Far from the root, both unnormalized moments may underflow for
+        # a concentrated Beta law. Their log ratio stays well defined.
+        cutoff <- if (debt[f] == 0) 1 else 1 - min_markup[f] / d
+        outside <- 0
+        if (cutoff > 0) {
+            a <- object@shareOutParm[1]
+            b <- object@shareOutParm[2]
+            outside <- a / (a + b + 1) * exp(
+                stats::pbeta(cutoff, a + 1, b + 1, log.p = TRUE) -
+                stats::pbeta(cutoff, a, b + 1, log.p = TRUE))
+        }
+        d * (1 - firm_share[f] * (1 - outside))
     }
     firms <- seq_along(debt)
     # At the open solvency boundary h/g tends to zero. Use that limit

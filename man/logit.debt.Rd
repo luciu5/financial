@@ -38,7 +38,7 @@ logit.debt(
 be between 0 and 1.}
 
 \item{margins}{A length k vector of product margins in proportions
-(bounded between 0 and 1). Every product margin must be finite.}
+(bounded between 0 and 1). Use \code{NA} for unobserved margins in a single market with a fixed outside-share law.}
 
 \item{ownerPre}{A length k vector whose values indicate which firm
 produced a product pre-merger.}
@@ -148,8 +148,7 @@ Let k denote the number of products produced by all firms across all
 markets. Let f denote the number of firms producing products across all
 markets. Let m denote the number of markets.
 
-Using product prices, quantity shares, and finite margins for every
-product, \code{logit.debt} recovers the price
+Using product prices, quantity shares, and observed product margins, \code{logit.debt} recovers the price
 coefficient and product mean valuations in a Logit demand model, subject
 to a firm-level debt/limited-liability default threshold. \code{logit.debt}
 then uses these calibrated parameters to simulate a merger between two
@@ -181,10 +180,14 @@ golden-master oracle fixtures all do).
 }
 \section{Calibration inputs}{
 
-Debt calibration currently requires a finite margin for every product.
-Missing margins cannot identify the conditional firm-profit integrals and
-raise a \code{financial_equilibrium_failure} error naming product positions.
-This restriction applies to the debt family, not bank calibration.
+With one market and a fixed outside-share law, each owner earns a common
+dollar markup across its products. One observed margin identifies the
+price coefficient when the other firms admit solvent, nonnegative-cost
+solutions. With several reported margins, calibration minimizes squared
+proportional-margin errors over the reported products. All products enter
+profits and pricing conditions. The supplied margins retain their missing
+values. Use \code{\link[antitrust:Margins-Methods]{antitrust::calcMargins()}} to obtain fitted values.
+Multiple markets or an estimated outside-share law require complete margins.
 }
 
 \examples{

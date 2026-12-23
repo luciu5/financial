@@ -23,7 +23,7 @@
 #'   be between 0 and 1.
 #' @param prices A length k vector of product prices.
 #' @param margins A length k vector of product margins in proportions
-#'   (bounded between 0 and 1). Every product margin must be finite.
+#'   (bounded between 0 and 1). Use `NA` for unobserved margins in a single market with a fixed outside-share law.
 #' @param ownerPre A length k vector whose values indicate which firm
 #'   produced a product pre-merger.
 #' @param ownerPost A length k vector whose values indicate which firm
@@ -81,10 +81,14 @@
 #' @param control.equ A list of [BB::BBsolve()] control parameters passed to
 #'   the non-linear equation solver (the `calcPrices` method).
 #' @section Calibration inputs:
-#' Debt calibration currently requires a finite margin for every product.
-#' Missing margins cannot identify the conditional firm-profit integrals and
-#' raise a `financial_equilibrium_failure` error naming product positions.
-#' This restriction applies to the debt family, not bank calibration.
+#' With one market and a fixed outside-share law, each owner earns a common
+#' dollar markup across its products. One observed margin identifies the
+#' price coefficient when the other firms admit solvent, nonnegative-cost
+#' solutions. With several reported margins, calibration minimizes squared
+#' proportional-margin errors over the reported products. All products enter
+#' profits and pricing conditions. The supplied margins retain their missing
+#' values. Use [antitrust::calcMargins()] to obtain fitted values.
+#' Multiple markets or an estimated outside-share law require complete margins.
 #'
 #' @param control.cub A list of [cubature::cubintegrate()] control
 #'   parameters used for the multi-market, non-uniform-density outside-share
@@ -94,8 +98,7 @@
 #' @param ... Additional options to feed to the [BB::BBsolve()] optimizer
 #'   used to solve for equilibrium prices.
 #'
-#' @details Using product prices, quantity shares, and finite margins for every
-#' product, `logit.debt` recovers the price
+#' @details Using product prices, quantity shares, and observed product margins, `logit.debt` recovers the price
 #' coefficient and product mean valuations in a Logit demand model, subject
 #' to a firm-level debt/limited-liability default threshold. `logit.debt`
 #' then uses these calibrated parameters to simulate a merger between two
@@ -161,13 +164,20 @@ logit.debt <- function(prices, shares, margins,
     labels,
     ...) {
     density <- match.arg(density)
-    if (any(!is.finite(margins))) {
-        .debt_stop("equilibrium_failure", paste0(
-            "debt calibration requires complete finite 'margins'; missing or non-finite product positions: ",
-            paste(which(!is.finite(margins)), collapse = ", ")))
-    }
     if (missing(shareOutParm)) shareOutParm <- rep(NA_real_, 2)
     if (density == "uniform") shareOutParm <- rep(1, 2)
+    missing_margin <- is.na(margins) & !is.nan(margins)
+    invalid <- !is.finite(margins) & !missing_margin
+    if (any(invalid)) {
+        .debt_stop("equilibrium_failure", paste0("non-finite margins at product positions: ",
+            paste(which(invalid), collapse = ", ")))
+    }
+    if (any(missing_margin) && (all(missing_margin) || anyNA(shareOutParm) ||
+        length(unique(marketID)) != 1L)) {
+        .debt_stop("equilibrium_failure", paste0("partial margins require one market, a fixed outside-share law, ",
+            "and at least one observed margin; missing product positions: ",
+            paste(which(missing_margin), collapse = ", ")))
+    }
 
     if (missing(productID)) {
         nFirmProds <- tapply(prices, ownerPre, length)

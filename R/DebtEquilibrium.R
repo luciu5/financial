@@ -242,16 +242,99 @@ NULL
     first
 }
 
+# With a fixed outside-share law in one market, every product of an owner
+# earns the same dollar markup d. Its FOC identifies k = -1 / alpha as
+# d * (1 - S_f * (1 - h/g)). Solvent support and h/g both grow with d,
+# so each firm has a unique markup at each feasible k.
+.debt_partial_one_market <- function(object, inverse_slope = NULL) {
+    price <- object@prices
+    share <- object@shares / sum(object@shares)
+    size <- object@mktSize
+    if (length(unique(object@marketID)) != 1L || any(!is.finite(object@shareOutParm)) ||
+        all(is.na(object@margins)) || any(is.infinite(object@margins) | is.nan(object@margins))) {
+        .debt_stop("equilibrium_failure", "partial margins require one market, a fixed outside-share law and finite observed margins")
+    }
+    if (any(!is.finite(price) | price <= 0 | !is.finite(share) | share <= 0) ||
+        !is.finite(size) || size <= 0) {
+        .debt_stop("equilibrium_failure", "partial margins require positive prices, shares and market size")
+    }
+    owner <- factor(object@ownerPre)
+    firm_share <- as.numeric(tapply(share, owner, sum))
+    debt <- as.numeric(tapply(object@debtPre, owner, sum))
+    max_markup <- as.numeric(tapply(price, owner, min))
+    min_markup <- debt / (size * firm_share)
+    if (any(min_markup >= max_markup)) {
+        .debt_stop("equilibrium_failure", "no solvent markup is compatible with nonnegative costs")
+    }
+    implied_k <- function(d, f) {
+        moments <- .debt_survival_moments(size * firm_share[f] * d, debt[f], object@shareOutParm)
+        d * (1 - firm_share[f] * (1 - moments$h / moments$g))
+    }
+    firms <- seq_along(debt)
+    # At the open solvency boundary h/g tends to zero. Use that limit
+    # only to bracket a root, never to condition on zero survival.
+    k_min <- min_markup * (1 - firm_share)
+    k_max <- vapply(firms, function(f) implied_k(max_markup[f], f), numeric(1))
+    lower <- max(k_min, 1e-3)
+    upper <- min(k_max, 1e10)
+    if (lower > upper || upper <= max(k_min)) {
+        .debt_stop("equilibrium_failure", "firm solvency and cost bounds admit no common demand slope")
+    }
+    fitted_markup <- function(k) {
+        firm_markup <- vapply(firms, function(f) {
+            if (k == k_min[f]) return(min_markup[f])
+            if (k == k_max[f]) return(max_markup[f])
+            stats::uniroot(function(d) implied_k(d, f) - k,
+                c(min_markup[f], max_markup[f]), f.lower = k_min[f] - k,
+                f.upper = k_max[f] - k, tol = max_markup[f] * 1e-12)$root
+        }, numeric(1))
+        firm_markup[as.integer(owner)]
+    }
+    if (is.null(inverse_slope) && lower == upper) inverse_slope <- upper
+    if (!is.null(inverse_slope)) {
+        # calcMC() reconstructs k from the stored alpha. Allow a round-trip
+        # of one floating-point division at a binding upper bound.
+        if (isTRUE(all.equal(inverse_slope, upper, tolerance = 4 * .Machine$double.eps))) {
+            inverse_slope <- upper
+        }
+    } else {
+        observed <- !is.na(object@margins)
+        loss <- function(k) {
+            residual <- fitted_markup(k)[observed] / price[observed] - object@margins[observed]
+            sum(residual^2)
+        }
+        # Include both endpoints. Report a zero-survival optimum below.
+        interior <- stats::optimize(function(t) loss(lower + t * (upper - lower)),
+            c(0, 1), tol = 1e-12)$minimum
+        candidates <- c(lower, lower + interior * (upper - lower), upper)
+        inverse_slope <- candidates[which.min(vapply(candidates, loss, numeric(1)))]
+    }
+    if (inverse_slope < lower || inverse_slope > upper || any(inverse_slope <= k_min)) {
+        .debt_stop("equilibrium_failure", "partial-margin fit has no feasible positive-survival equilibrium")
+    }
+    markup <- fitted_markup(inverse_slope)
+    alpha <- -1 / inverse_slope
+    meanval <- log(share / share[object@normIndex]) - alpha * (price - price[object@normIndex])
+    names(meanval) <- object@labels
+    object@slopes <- list(alpha = alpha, meanval = meanval)
+    object@pricePre <- price
+    object@mcPre <- price - markup
+    residual <- (markup - calcMargins(object, TRUE, level = TRUE)) / price
+    if (any(!is.finite(residual)) || max(abs(residual)) > 1e-6 ||
+        any(object@mcPre < 0 | object@mcPre > price)) {
+        .debt_stop("equilibrium_failure", "partial-margin calibration failed its cost bounds or pricing conditions")
+    }
+    object
+}
+
 #' @rdname LogitDebt-methods
 #' @export
 setMethod(
     f = "calcSlopes",
     signature = "LogitDebt",
     definition = function(object) {
-        if (any(!is.finite(object@margins))) {
-            .debt_stop("equilibrium_failure", paste0(
-                "debt calibration requires complete finite 'margins'; product positions: ",
-                paste(which(!is.finite(object@margins)), collapse = ", ")))
+        if (anyNA(object@margins)) {
+            return(.debt_partial_one_market(object))
         }
         nMarkets <- length(unique(object@marketID))
 
@@ -574,6 +657,10 @@ setMethod(
     f = "calcMC",
     signature = "LogitDebt",
     definition = function(object, preMerger = TRUE) {
+        if (preMerger && anyNA(object@margins)) {
+            fitted <- .debt_partial_one_market(object, -1 / object@slopes$alpha)
+            return(stats::setNames(fitted@mcPre, object@labels))
+        }
         if (preMerger) {
             object@pricePre <- object@prices
 

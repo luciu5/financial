@@ -195,7 +195,7 @@ test_that("implicit IDs count products within each owner and market", {
             ownerPre = owner, ownerPost = owner, density = "uniform",
             margins = market / ((1 - 2 * firm_share / 3) * prices))
         expected <- rep(c("A1", "B1", "A2"), markets)
-        fit <- do.call(debt_fit, args)
+        expect_warning(fit <- do.call(debt_fit, args), "ownerPost.*ownerPre.*same")
         ord <- order(owner, expected, market)
         expect_equal(fit@model@productID, expected[ord])
         expect_equal(fit@model@prices, prices[ord])

@@ -49,8 +49,7 @@ bundles built with vignettes also provide `browseVignettes("financial")`.
 
 ### A valid single-market debt merger
 
-Debt calibration requires complete, finite product margins. Here three
-independent single-product firms each owe 0.5, and owner `"1"` acquires
+Here three independent single-product firms each owe 0.5, and owner `"1"` acquires
 product 2 while taking on both obligations.
 
 ```r
@@ -118,8 +117,9 @@ finite prices alone are not an equilibrium certificate.
 
 ## Model notes and contributor checks
 
-Debt calibration requires complete, finite product margins; missing margins
-raise `financial_equilibrium_failure` (this does not restrict `bank_fit()`).
+In a single market with a fixed outside-share law, `debt_fit()` fits the observed margins
+and solves for all products’ markups. Multiple markets and an estimated outside-share
+law require complete margins.
 Undefined default conditioning raises `financial_zero_survival`, and
 quadrature that fails its error bounds raises `financial_integration_failure`.
 Historical multi-market diagnostic cases are documented in

@@ -133,7 +133,8 @@ setClass(
         }
 
         nMargins <- length(object@margins[!is.na(object@margins)])
-        if (nMargins < nMarkets + 2) {
+        if ((!anyNA(object@margins) || nMarkets != 1L || anyNA(object@shareOutParm)) &&
+            nMargins < nMarkets + 2) {
             stop("At least", nMarkets + 2, "elements of 'margins' must not be NA in order to calibrate demand parameters")
         }
 

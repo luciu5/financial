@@ -12,7 +12,7 @@
 #'
 #' Rounded shares may not sum to one. The example assumes slot margins of
 #' one for the merging parties. Six other slot margins and the table game
-#' margin for Bally's are unavailable. Fitting the model with
+#' margin for Bally's are unavailable. Fitting this two-market model with
 #' \code{debt_fit} requires complete margins and a distribution for the
 #' outside share.
 #'

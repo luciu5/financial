@@ -600,12 +600,16 @@ setMethod(
                 control = list(factr = 1e3, pgtol = 1e-10, maxit = 1000))
 
             mc <- minMC$par
+            if (any(!is.finite(mc)) || any(mc < lowerB | mc > upperB)) {
+                .debt_stop("equilibrium_failure", "marginal-cost calibration returned non-finite or out-of-bounds costs")
+            }
             object@mcPre <- mc
-            residual <- object@pricePre - mc - calcMargins(object, TRUE, level = TRUE)
-            if (minMC$convergence != 0 || any(!is.finite(residual)) ||
-                max(abs(residual / object@pricePre)) > 1e-6) {
+            # L-BFGS-B can report a line-search failure at a boundary root.
+            # Verify each pricing equation at the returned costs.
+            residual <- (object@pricePre - mc - calcMargins(object, TRUE, level = TRUE)) / object@pricePre
+            if (any(!is.finite(residual)) || max(abs(residual)) > 1e-6) {
                 .debt_stop("equilibrium_failure", paste0("marginal-cost calibration did not verify a finite equilibrium; residual = ",
-                    max(abs(residual / object@pricePre))))
+                    max(abs(residual)), "; optimizer status = ", minMC$convergence))
             }
         }
 

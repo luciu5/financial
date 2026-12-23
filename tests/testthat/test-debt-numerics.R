@@ -76,3 +76,29 @@ test_that("A: missing debt margins fail explicitly instead of deleting firm-prof
     expect_error(do.call(logit.debt, args), "product positions: 1",
         class = "financial_equilibrium_failure")
 })
+
+test_that("debt costs satisfy the pricing equations at a binding cost bound", {
+    shares <- c(.2, .3, .5)
+    # Each firm is solvent up to U = 1/2. Under uniform U the pricing
+    # outside share is integral u(1-u) du / integral (1-u) du on [0, 1/2].
+    cutoff <- .5
+    outside <- (cutoff^2 / 2 - cutoff^3 / 3) / (cutoff - cutoff^2 / 2)
+    markup <- 1 / (1 - shares * (1 - outside))  # alpha = -1
+    costs <- c(0, 1, 2)
+    prices <- costs + markup
+    fit <- debt_fit(prices = prices, shares = shares, margins = markup / prices,
+        ownerPre = letters[1:3], ownerPost = c("a", "a", "c"),
+        debtPre = (1 - cutoff) * markup * shares, density = "uniform",
+        parmsStart = c(-1, 1, 1), control.slopes = list(ndeps = 1e-8, pgtol = 1e-7))
+    fitted <- unname(fit@model@mcPre)
+    expect_true(all(fitted >= 0 & fitted <= prices))
+    expect_equal(fitted, costs, tolerance = 1e-8)
+    expect_equal(unname(fit@model@pricePre), prices, tolerance = 1e-8)
+
+    # At alpha = -1 every required markup exceeds one. A price of .75
+    # cannot cover that markup with nonnegative cost.
+    model <- fit@model
+    model@prices[1] <- .75
+    expect_error(calcMC(model), "did not verify a finite equilibrium",
+        class = "financial_equilibrium_failure")
+})

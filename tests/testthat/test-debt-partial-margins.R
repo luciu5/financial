@@ -99,11 +99,18 @@ test_that("two coupled markets recover slopes from one margin per market", {
 
 test_that("rounded casino inputs recover independent constrained equilibrium forecasts", {
     d <- casinos
+    market_size <- attr(d, "marketSize")
+    games <- names(market_size)
+    expect_equal(market_size[games], c(slots = 25000, tables = 5000))
+    expect_identical(attr(market_size, "units"), "millions of US dollars wagered")
+    expect_equal(d$property[which(d$slotMargin == 1)], c("Harrahs", "Tropicana", "Caesars"))
+    expect_equal(sum(is.na(d$slotMargin)), 6)
+    expect_identical(d$property[is.na(d$tableMargin)], "Ballys")
     fixed <- debt_fit(c(d$slotPrice, d$tablePrice),
         c(d$slotShare / sum(d$slotShare), d$tableShare / sum(d$tableShare)),
         c(d$slotMargin, d$tableMargin), ownerPre = rep(d$ownerPre, 2),
-        ownerPost = rep(d$ownerPost, 2), marketID = rep(c("slots", "tables"), each = 9),
-        productID = rep(d$property, 2), mktSize = c(25000, 5000),
+        ownerPost = rep(d$ownerPost, 2), marketID = rep(games, each = nrow(d)),
+        productID = rep(d$property, 2), mktSize = market_size[games],
         debtPre = c(d$debtPre, numeric(9)), density = "uniform")
     m <- fixed@model
     expect_equal(sum(is.na(fixed@observed$margins)), 7)

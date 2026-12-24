@@ -4,12 +4,12 @@ How does a firm's debt affect its pricing after a merger? When two banks
 merge, how much of the change in loan and deposit rates comes from pooling
 liquidity?
 
-`financial` extends [antitrust](https://github.com/luciu5/antitrust) with two
+`financial` extends [antitrust](https://github.com/oligopod/antitrust) with two
 models for merger counterfactuals. The first links prices to default risk
 under limited liability. The second separates the effects of common ownership
 from those of sharing liquidity across banks.
 
-[Release notes](NEWS.md) · [Report a bug](https://github.com/luciu5/financial/issues/new?template=bug_report.yml)
+[Release notes](NEWS.md) · [Report a bug](https://github.com/oligopod/financial/issues/new?template=bug_report.yml)
 
 ## Installation
 

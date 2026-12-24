@@ -152,7 +152,7 @@ institutions with `simulate(fit, pair = c(buyer_tophold, target_tophold))`.
 Set `county = TRUE` to allow county-specific pricing within the merger
 footprint, and pass prior-year county participation innovations via
 `history` to test sensitivity to historical shock dependence. See
-`?bank_fit`, `?BankFit-lifecycle`, and [Debt, default risk, and one merger](https://github.com/luciu5/financial/blob/main/vignettes/debt-default-merger.Rmd)
+`?bank_fit`, `?BankFit-lifecycle`, and [Debt, default risk, and one merger](https://github.com/oligopod/financial/blob/main/vignettes/debt-default-merger.Rmd)
 for the companion limited-liability model.
 
 ## References

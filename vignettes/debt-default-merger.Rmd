@@ -243,6 +243,6 @@ economic validation. With a fixed outside-share law, the model can recover firm 
 See `?financial::logit.debt` for arguments and `?financial::"DebtFit-lifecycle"`
 for the lifecycle contract. For the companion bank pricing and liquidity
 pooling model, read
-[Bank merger rates and liquidity pooling](https://github.com/luciu5/financial/blob/main/vignettes/bank-liquidity-merger.Rmd).
+[Bank merger rates and liquidity pooling](https://github.com/oligopod/financial/blob/main/vignettes/bank-liquidity-merger.Rmd).
 
 ## References

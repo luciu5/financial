@@ -85,7 +85,7 @@ jobs:
       - uses: actions/checkout@v4
         id: antitrust-checkout
         with:
-          repository: luciu5/antitrust
+          repository: oligopod/antitrust
           ref: ${{ steps.antitrust-ref.outputs.antitrust_ref }}
           path: dependency-antitrust
 

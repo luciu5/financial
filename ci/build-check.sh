@@ -15,7 +15,7 @@ else
   ANTITRUST_REQUESTED_REF="${ANTITRUST_REF:-$DEVELOPMENT_REF}"
 fi
 
-ANTITRUST_SRC="${1:-${ANTITRUST_SRC:-https://github.com/luciu5/antitrust.git}}"
+ANTITRUST_SRC="${1:-${ANTITRUST_SRC:-https://github.com/oligopod/antitrust.git}}"
 BUILD_ROOT="${FINANCIAL_OUTPUT_DIR:-$(mktemp -d /tmp/financial-release-check-XXXXXX)}"
 mkdir -p "$BUILD_ROOT" "$BUILD_ROOT/lib" "$BUILD_ROOT/antitrust"
 ANTITRUST_CLONED="false"

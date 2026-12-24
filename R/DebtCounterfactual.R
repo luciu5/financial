@@ -299,7 +299,7 @@ debt_fit <- function(...) {
 #' is already included on another row of the same post-merger firm.
 #'
 #' @param object A `DebtFit`.
-#' @param ownerPost A post-merger ownership vector or `NULL` to
+#' @param ownerPost A vector of nonblank post-merger owner IDs or `NULL` to
 #'   reuse `object`'s currently fitted post-merger ownership.
 #' @param debtPost Optional post-merger product-row payment contributions,
 #'   summed by post-merger owner; default reuses the currently fitted
@@ -403,8 +403,9 @@ setMethod("simulate", "DebtFit", function(object, ownerPost = NULL, debtPost = N
     ownerPost <- align(ownerPost)
     debtPost <- align(debtPost)
     n <- length(model@pricePre)
-    if (!is.null(ownerPost) && (length(ownerPost) != n || anyNA(ownerPost)))
-        stop("Supply one ownerPost per product.")
+    if (!is.null(ownerPost) && (length(ownerPost) != n || anyNA(ownerPost) ||
+                               any(!nzchar(trimws(as.character(ownerPost)), keepNA = FALSE))))
+        stop("Supply one nonblank ownerPost per product.")
     if (!is.null(debtPost) && (!is.numeric(debtPost) || length(debtPost) != n ||
                               any(!is.finite(debtPost))))
         stop("Supply one finite debtPost per product.")

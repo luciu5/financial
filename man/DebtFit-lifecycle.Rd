@@ -10,7 +10,7 @@
 \arguments{
 \item{object}{A \code{DebtFit}.}
 
-\item{ownerPost}{A post-merger ownership vector or \code{NULL} to
+\item{ownerPost}{A vector of nonblank post-merger owner IDs or \code{NULL} to
 reuse \code{object}'s currently fitted post-merger ownership.}
 
 \item{debtPost}{Optional post-merger product-row payment contributions,

@@ -35,6 +35,9 @@ test_that("named payment and ownership vectors align independently by product", 
         expect_error(antitrust::simulate(original, ownerPost = setNames(owner, ids)), "productID")
         expect_error(antitrust::simulate(original, debtPost = setNames(debt, ids)), "productID")
     }
+    for (blank in c("", " \t ")) {
+        expect_error(antitrust::simulate(original, ownerPost = replace(owner, 1, blank)), "nonblank")
+    }
     expect_error(antitrust::simulate(original, ownerPost = owner[-1]), "exactly once")
     expect_error(antitrust::simulate(original, debtPost = c(debt, D = 0)), "exactly once")
     expect_error(antitrust::simulate(original, debtPost = replace(debt, 2, NA)), "finite")
@@ -79,6 +82,10 @@ test_that("product and market pairs align uniquely even when IDs contain separat
     for (bad in list(as.list(update), update[-2], update[1:2], update[c(1:4, 4)],
                      transform(update, extra = 1))) {
         expect_error(antitrust::simulate(original, updates = bad), "data frame")
+    }
+    for (blank in c("", " \t ")) {
+        bad <- transform(update, ownerPost = factor(replace(ownerPost, 2, blank)))
+        expect_error(antitrust::simulate(original, updates = bad), "nonblank")
     }
     expect_error(antitrust::simulate(original, updates = transform(update, debtPost = Inf)), "finite")
     duplicate <- original

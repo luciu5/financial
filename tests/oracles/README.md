@@ -8,10 +8,13 @@ frozen SHAs below, BEFORE any migration/refactoring of the economics.
 
 ## Source SHAs (matches ARCHITECTURE.md)
 
+For reproduction, export `FINANCIAL_ROOT` with the path to this repository
+and set the two variables below to local checkouts of the listed commits.
+
 | Repo | Path | SHA | Verified |
 |---|---|---|---|
-| mergersdebt | `~/Projects/completed/MergerDebt` | `ea727430509851c6fe972dbc0a8a56935e54dac7` | `git log -1 --format='%H'` in that repo, 2024-04-01 |
-| stability | `~/Projects/active/stability` | `cc95e2e07c45cfca1d0f69f14a655b8c01fb1614` | `git log -1 --format='%H'` in that repo, 2026-07-16 |
+| mergersdebt | `$MERGERDEBT_ROOT` | `ea727430509851c6fe972dbc0a8a56935e54dac7` | `git log -1 --format='%H'` in that repo, 2024-04-01 |
+| stability | `$STABILITY_ROOT` | `cc95e2e07c45cfca1d0f69f14a655b8c01fb1614` | `git log -1 --format='%H'` in that repo, 2026-07-16 |
 
 Both repos had only harmless untracked scratch files (`.Rproj`, `.Rhistory`,
 ad hoc scripts) at capture time — no tracked source was modified. Repos were
@@ -34,14 +37,14 @@ NOT modified by this capture process (read-only devtools::load_all / source()).
 Script: `capture_debt_oracles.R`. Run via:
 
 ```
-cd /fsr/home/m1cst00/Projects/ioverse/financial
+cd "$FINANCIAL_ROOT"  # path to this repository
 Rscript tests/oracles/capture_debt_oracles.R
 ```
 
 Loads legacy package with:
 ```r
 library(antitrust)
-devtools::load_all("/fsr/home/m1cst00/Projects/completed/MergerDebt")
+devtools::load_all(Sys.getenv("MERGERDEBT_ROOT"))
 ```
 This loaded cleanly with no errors (antitrust 0.99.35 satisfies the
 `Depends: antitrust` requirement).
@@ -118,13 +121,13 @@ randomness exists" instruction.
 Script: `capture_bank_oracles.R`. Run via:
 
 ```
-cd /fsr/home/m1cst00/Projects/ioverse/financial
+cd "$FINANCIAL_ROOT"  # path to this repository
 Rscript tests/oracles/capture_bank_oracles.R
 ```
 
 Sources ONLY:
 ```r
-source("/fsr/home/m1cst00/Projects/active/stability/code/counterfactual_solver.R")
+source(file.path(Sys.getenv("STABILITY_ROOT"), "code", "counterfactual_solver.R"))
 ```
 
 **Missing-object check**: sourcing `counterfactual_solver.R` alone (without
@@ -242,7 +245,7 @@ seeds). Re-running either script overwrites its own fixtures only; nothing in
 either script writes into the source repos. To regenerate everything:
 
 ```
-cd /fsr/home/m1cst00/Projects/ioverse/financial
+cd "$FINANCIAL_ROOT"  # path to this repository
 Rscript tests/oracles/capture_debt_oracles.R
 Rscript tests/oracles/capture_bank_oracles.R
 ```

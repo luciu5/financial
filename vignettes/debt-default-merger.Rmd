@@ -185,8 +185,13 @@ price_index <- function(fit) {
 }
 ```
 
-The Paasche index weights prices by postmerger wagers within each game.
-Compare it with the same index reconstructed from Table 5's property-level
+The Paasche index here weights prices by postmerger wagers within each game
+using conditional shares (`insideOnly = TRUE`). `financial::compare()`
+uses default-adjusted shares (`insideOnly = FALSE`). To distinguish rows
+with the same property label in the two games, use
+`cbind(marketID = fixed@model@marketID, financial::financial_results(fixed)$prices)`.
+
+Compare the conditional index with the same index reconstructed from Table 5's property-level
 price and output changes. The paper uses separate standard Logit models for
 its no-debt baseline. The zero-debt fit here keeps outside-share uncertainty.
 
@@ -243,6 +248,6 @@ economic validation. With a fixed outside-share law, the model can recover firm 
 See `?financial::logit.debt` for arguments and `?financial::"DebtFit-lifecycle"`
 for the lifecycle contract. For the companion bank pricing and liquidity
 pooling model, read
-[Bank merger rates and liquidity pooling](https://github.com/oligopod/financial/blob/main/vignettes/bank-liquidity-merger.Rmd).
+[Bank merger rates and liquidity pooling](https://oligopod.github.io/financial/articles/bank-liquidity-merger.html).
 
 ## References

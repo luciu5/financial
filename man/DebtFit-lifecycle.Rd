@@ -17,7 +17,7 @@ reuse \code{object}'s currently fitted post-merger ownership.}
 summed by post-merger owner; default reuses the currently fitted
 \code{debtPost}.}
 
-\item{...}{Additional arguments forwarded to \code{\link[antitrust:calcPrices]{calcPrices()}} (e.g.
+\item{...}{Additional arguments forwarded to \code{\link[=calcPrices]{calcPrices()}} (e.g.
 \code{isMax}).}
 }
 \value{
@@ -30,4 +30,9 @@ default/survival diagnostics; \code{simulate_steps()} and \code{respecify()} del
 error because sequential paths and primitive respecification are unsupported.
 The diagnostics use post-minus-pre differences, with missing comparisons for
 absorbed firm labels. See the debt task guide for the comparison baseline.
+Supply both vectors in fitted order, sorted by \code{ownerPre}, \code{productID},
+then \code{marketID}. Names do not reorder entries. Check the order with
+\code{data.frame(object@model@productID, object@model@marketID)}.
+Every \code{debtPost} entry must be finite. Use zero for a row whose payment
+is already included on another row of the same post-merger firm.
 }

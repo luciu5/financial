@@ -1,8 +1,5 @@
 #' Summary and diagnostic plot methods for `LogitDebt`
 #'
-#' `summary` and `plotBeta` methods for the `LogitDebt` class, migrated from
-#' `MergerDebt/R/Debt-methods.R` (SHA `ea727430`).
-#'
 #' @name LogitDebt-summary
 #' @param object an instance of class `LogitDebt`.
 #' @param revenue when `TRUE`, computes revenue shares/quantities. Default

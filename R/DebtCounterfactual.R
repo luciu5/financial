@@ -1,18 +1,10 @@
-#' Merger simulation with debt (legacy-name constructor)
+#' Merger simulation with debt
 #'
 #' `logit.debt()` calibrates consumer demand using Logit and then simulates
 #' the price effect of a merger between two firms under the assumption that
 #' all firms in the market are playing a differentiated-products Bertrand
 #' pricing game with firm-level debt. Limited liability enters via a
-#' default-threshold outside share (see `design/ARCHITECTURE.md`).
-#'
-#' This is a **parity migration** of `MergerDebt::logit.debt()` (SHA
-#' `ea727430`, `R/DebtFunctions.R`): the legacy function name, argument
-#' order, and default values are preserved exactly so that existing calling
-#' code and the golden-master oracle fixtures continue to apply unchanged.
-#' The only behavioral changes are the documented legacy-defect fixes below;
-#' none of them alter the economics for any of the golden-master fixture
-#' inputs (verified in `tests/testthat/test-debt-parity.R`).
+#' default-threshold outside share.
 #'
 #' Let k denote the number of products produced by all firms across all
 #' markets. Let f denote the number of firms producing products across all
@@ -40,13 +32,7 @@
 #'   in input order. Two-market partial fits require explicit matched IDs.
 #' @param mktSize A length m vector equal to market size. If shares sum to
 #'   one, this also equals the size of the market.
-#'
-#'   Legacy defect fixed: the legacy default was
-#'   `rep(1, unique(marketID))`, which passes a VECTOR (not a length) as
-#'   `times` to `rep()` and errors for any market ID vector where
-#'   `unique(marketID)` is not itself a length-1 value (i.e. whenever
-#'   `nMarkets > 1`, since `unique()` returns the distinct ID values, not
-#'   their count). Fixed to `rep(1, length(unique(marketID)))`.
+#'   The default assigns one unit to each market.
 #' @param density A length 1 vector equal to either `"beta"` (default) or
 #'   `"uniform"`. If `"beta"`, the calibration routine assumes firm outside
 #'   shares are sampled from a [stats::Beta] distribution and uses margin
@@ -54,14 +40,13 @@
 #'   `shape1 = shape2 = 1`.
 #' @param normIndex An integer specifying the product index against which
 #'   the mean values of all other products in a market are normalized, in
-#'   the fitted product order (sorted by pre-merger owner and product ID).
+#'   the fitted product order (sorted by pre-merger owner, product ID and market ID).
 #' @param focal An integer (default 1) indicating which market is the
 #'   "focal" market.
 #' @param mcDelta A length k vector where each element equals the
 #'   proportional change in a downstream firm's product-level marginal costs
 #'   due to the merger. Default is 0, which assumes that the merger does not
-#'   affect any products' marginal cost (debt does NOT modify marginal cost;
-#'   see `design/ARCHITECTURE.md`).
+#'   affect any products' marginal cost. Debt does not modify marginal cost.
 #' @param priceOutside A length 1 vector indicating the price of the outside
 #'   good. Default is 0.
 #' @param priceStart A length k vector of starting values used to solve for
@@ -110,31 +95,6 @@
 #' to a firm-level debt/limited-liability default threshold. `logit.debt`
 #' then uses these calibrated parameters to simulate a merger between two
 #' firms.
-#'
-#' Legacy defects fixed during migration (see `design/ARCHITECTURE.md`'s
-#' "Known legacy defects to fix during migration"):
-#' \itemize{
-#'   \item `numDeriv::genD` is now explicitly namespace-qualified in
-#'     `calcPrices(LogitDebt, isMax = TRUE)` (previously an unqualified
-#'     `genD()` call that only worked if `numDeriv` happened to be
-#'     attached).
-#'   \item The historical two-market documentation example required `mktSize <-
-#'     c(1, 1)` (the legacy doc example set
-#'     `mktSize <- 1`, which fails `LogitDebt`'s own validity check that
-#'     `length(mktSize) == nMarkets`).
-#'   \item The `mktSize` default itself is fixed from
-#'     `rep(1, unique(marketID))` to `rep(1, length(unique(marketID)))`
-#'     (see the `mktSize` parameter documentation above).
-#'   \item The `density` prototype/argument default mismatch is resolved:
-#'     `LogitDebt`'s class prototype now defaults to `"beta"`, matching this
-#'     constructor's default, instead of the legacy prototype's `"uniform"`.
-#'   \item The `Bertran` typo in the legacy roxygen `@section Extends:` docs
-#'     is corrected to `Bertrand` (see `LogitDebt-class`).
-#' }
-#'
-#' None of these fixes changes the calibrated/simulated economics for any
-#' existing caller that supplies `mktSize` and `density` explicitly (as the
-#' golden-master oracle fixtures all do).
 #'
 #' @return `logit.debt` returns an instance of class
 #'   \code{\linkS4class{LogitDebt}}.
@@ -321,6 +281,11 @@ debt_fit <- function(...) {
 #' error because sequential paths and primitive respecification are unsupported.
 #' The diagnostics use post-minus-pre differences, with missing comparisons for
 #' absorbed firm labels. See the debt task guide for the comparison baseline.
+#' Supply both vectors in fitted order, sorted by `ownerPre`, `productID`,
+#' then `marketID`. Names do not reorder entries. Check the order with
+#' `data.frame(object@model@productID, object@model@marketID)`.
+#' Every `debtPost` entry must be finite. Use zero for a row whose payment
+#' is already included on another row of the same post-merger firm.
 #'
 #' @param object A `DebtFit`.
 #' @param ownerPost A post-merger ownership vector or `NULL` to

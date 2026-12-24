@@ -47,6 +47,5 @@ shares.}
 A data frame of results, invisibly.
 }
 \description{
-\code{summary} and \code{plotBeta} methods for the \code{LogitDebt} class, migrated from
-\code{MergerDebt/R/Debt-methods.R} (SHA \code{ea727430}).
+Summary and diagnostic plot methods for \code{LogitDebt}
 }

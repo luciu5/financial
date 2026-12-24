@@ -26,13 +26,34 @@ and balances to dollars. rate_scale and balance_scale specify other units.}
 
 \item{storage}{Cache demand primitives or derive them per simulation.}
 
-\item{panel}{Matching processed panel for indexed Stan data.}
+\item{panel}{For indexed Stan data, supply \code{row_id} matching the Stan row
+number, \code{bank_id}, \code{market_id} and \code{county_fips}. Optional \code{tophold}
+maps bank IDs one-to-one to holding-company labels.}
 }
 \value{
 A BankFit. Simulate the fit with a pair of holding-company IDs.
 }
 \description{
 The model follows \insertCite{bankLiquidity;textual}{financial}.
+}
+\details{
+For row data omit \code{N}. Supply \code{bank_id}, \code{market_id},
+\code{market_state_region_id}, \code{r_f} and, for each suffix \code{L} (loans) and
+\code{D} (deposits), \code{s_cond_L}, \code{market_size_L}, \code{r_L}, \code{W_L}, \code{H_out_L}
+and \code{out_iv_L} with the corresponding deposit fields. The two cost matrices
+must have equal column counts. Outside covariates and state IDs are constant
+within market. Supply \code{Z_psi} by treasury group (one per bank, \code{group_id}
+defaults to \code{bank_id}). Name \code{assets}, \code{liquid_assets} and
+\code{liquidity_pressure} by bank or use sorted bank order. Indexed Stan data
+include \code{N} and use positive \code{total_assets} by group in place of \code{assets}.
+
+For each suffix supply scalars \code{alpha_bar_L}, \code{sigma_alpha_state_L},
+\code{alpha_out_L}, \code{log_phi_bar_L} and their deposit counterparts. Supply
+\code{alpha_state_raw_L} by state, \code{theta_out_L} by outside covariate and
+\code{eta_L} by cost covariate, likewise for deposits. Supply \code{gamma_kappa}
+by column of \code{Z_psi}. Omit zero-length vectors. Index from one as in
+\code{theta_out_L[1]} or \code{theta_out_L.1}; a scalar name suffices for length one.
+See \code{vignette("bank-liquidity-merger", package = "financial")}.
 }
 \references{
 \insertAllCited{}

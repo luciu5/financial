@@ -2,7 +2,7 @@
 % Please edit documentation in R/DebtCounterfactual.R
 \name{logit.debt}
 \alias{logit.debt}
-\title{Merger simulation with debt (legacy-name constructor)}
+\title{Merger simulation with debt}
 \usage{
 logit.debt(
   prices,
@@ -62,13 +62,7 @@ in input order. Two-market partial fits require explicit matched IDs.}
 
 \item{mktSize}{A length m vector equal to market size. If shares sum to
 one, this also equals the size of the market.
-
-Legacy defect fixed: the legacy default was
-\code{rep(1, unique(marketID))}, which passes a VECTOR (not a length) as
-\code{times} to \code{rep()} and errors for any market ID vector where
-\code{unique(marketID)} is not itself a length-1 value (i.e. whenever
-\code{nMarkets > 1}, since \code{unique()} returns the distinct ID values, not
-their count). Fixed to \code{rep(1, length(unique(marketID)))}.}
+The default assigns one unit to each market.}
 
 \item{density}{A length 1 vector equal to either \code{"beta"} (default) or
 \code{"uniform"}. If \code{"beta"}, the calibration routine assumes firm outside
@@ -78,7 +72,7 @@ information to calibrate \code{shape1} and \code{shape2}. If \code{"uniform"}, t
 
 \item{normIndex}{An integer specifying the product index against which
 the mean values of all other products in a market are normalized, in
-the fitted product order (sorted by pre-merger owner and product ID).}
+the fitted product order (sorted by pre-merger owner, product ID and market ID).}
 
 \item{focal}{An integer (default 1) indicating which market is the
 "focal" market.}
@@ -86,8 +80,7 @@ the fitted product order (sorted by pre-merger owner and product ID).}
 \item{mcDelta}{A length k vector where each element equals the
 proportional change in a downstream firm's product-level marginal costs
 due to the merger. Default is 0, which assumes that the merger does not
-affect any products' marginal cost (debt does NOT modify marginal cost;
-see \code{design/ARCHITECTURE.md}).}
+affect any products' marginal cost. Debt does not modify marginal cost.}
 
 \item{priceOutside}{A length 1 vector indicating the price of the outside
 good. Default is 0.}
@@ -135,17 +128,9 @@ used to solve for equilibrium prices.}
 the price effect of a merger between two firms under the assumption that
 all firms in the market are playing a differentiated-products Bertrand
 pricing game with firm-level debt. Limited liability enters via a
-default-threshold outside share (see \code{design/ARCHITECTURE.md}).
+default-threshold outside share.
 }
 \details{
-This is a \strong{parity migration} of \code{MergerDebt::logit.debt()} (SHA
-\code{ea727430}, \code{R/DebtFunctions.R}): the legacy function name, argument
-order, and default values are preserved exactly so that existing calling
-code and the golden-master oracle fixtures continue to apply unchanged.
-The only behavioral changes are the documented legacy-defect fixes below;
-none of them alter the economics for any of the golden-master fixture
-inputs (verified in \code{tests/testthat/test-debt-parity.R}).
-
 Let k denote the number of products produced by all firms across all
 markets. Let f denote the number of firms producing products across all
 markets. Let m denote the number of markets.
@@ -155,30 +140,6 @@ coefficient and product mean valuations in a Logit demand model, subject
 to a firm-level debt/limited-liability default threshold. \code{logit.debt}
 then uses these calibrated parameters to simulate a merger between two
 firms.
-
-Legacy defects fixed during migration (see \code{design/ARCHITECTURE.md}'s
-"Known legacy defects to fix during migration"):
-\itemize{
-\item \code{numDeriv::genD} is now explicitly namespace-qualified in
-\code{calcPrices(LogitDebt, isMax = TRUE)} (previously an unqualified
-\code{genD()} call that only worked if \code{numDeriv} happened to be
-attached).
-\item The historical two-market documentation example required \code{mktSize <- c(1, 1)} (the legacy doc example set
-\code{mktSize <- 1}, which fails \code{LogitDebt}'s own validity check that
-\code{length(mktSize) == nMarkets}).
-\item The \code{mktSize} default itself is fixed from
-\code{rep(1, unique(marketID))} to \code{rep(1, length(unique(marketID)))}
-(see the \code{mktSize} parameter documentation above).
-\item The \code{density} prototype/argument default mismatch is resolved:
-\code{LogitDebt}'s class prototype now defaults to \code{"beta"}, matching this
-constructor's default, instead of the legacy prototype's \code{"uniform"}.
-\item The \code{Bertran} typo in the legacy roxygen \verb{@section Extends:} docs
-is corrected to \code{Bertrand} (see \code{LogitDebt-class}).
-}
-
-None of these fixes changes the calibrated/simulated economics for any
-existing caller that supplies \code{mktSize} and \code{density} explicitly (as the
-golden-master oracle fixtures all do).
 }
 \section{Calibration inputs}{
 

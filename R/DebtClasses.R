@@ -1,12 +1,6 @@
 #' Debt / limited-liability class definitions
 #'
-#' S4 classes migrated from `MergerDebt` (`DebtClasses.R`, SHA `ea727430`) to
-#' model the effect of firm-level debt on mergers.
-#'
-#' @section `LogitDebt`:
-#' `LogitDebt` **keeps** `contains = "Logit"` (-> `Bertrand` -> `Antitrust`)
-#' exactly as in the legacy package -- this is a parity migration of the
-#' economics, not a redesign. `LogitDebt` has the information for a Nash
+#' `LogitDebt` extends `Logit` and stores the inputs and results of a Nash
 #' Bertrand pricing game with Logit demand and firm-level debt. Code supports
 #' firms operating in multiple markets.
 #'
@@ -14,15 +8,13 @@
 #' markets. Let f denote the number of firms producing products across all
 #' markets. Let m denote the number of markets.
 #'
-#' Objects are normally created with the legacy-name constructor
-#' [logit.debt()], which preserves the legacy signature for parity.
+#' Create a model with [logit.debt()].
 #'
 #' @slot marketID A length k character vector identifying which market a
 #'   product is sold in.
 #' @slot productID A length k character vector identifying a product.
 #' @slot debtPre A length k vector of pre-merger PRODUCT-level debt payments
-#'   (summed to the firm level internally); NA for products whose firm-level
-#'   debt is already captured by a sibling product.
+#'   summed by owner. Use zero when another row carries the entire payment.
 #' @slot debtPost A length k vector of post-merger debt payments. Default is
 #'   `debtPre`.
 #' @slot density A length-1 character vector, either `"beta"` (default) or
@@ -30,17 +22,6 @@
 #'   shares are sampled from a [stats::Beta] distribution and uses margin
 #'   information to calibrate `shape1`/`shape2`. If `"uniform"`, then
 #'   `shape1 = shape2 = 1`.
-#'
-#'   Legacy defect fixed: the legacy `LogitDebt` prototype default was
-#'   `"uniform"` while the legacy `logit.debt()` constructor default was
-#'   `"beta"` (via `match.arg(density, c("beta","uniform"))`, which picks the
-#'   first alternative). That prototype/constructor mismatch is resolved here
-#'   by setting the class prototype default to `"beta"`, matching the
-#'   constructor default, per `design/ARCHITECTURE.md`'s migration guidance.
-#'   The prototype value is only observed when `new("LogitDebt", ...)` is
-#'   called directly without an explicit `density`; the [logit.debt()]
-#'   constructor always sets `density` explicitly and is unaffected either
-#'   way.
 #' @slot focal An integer (default 1) indicating which market is the
 #'   "focal" market.
 #' @slot parmsStart A length `m + 2` vector whose first `m` elements are
@@ -56,28 +37,7 @@
 #'
 #' @section Extends:
 #' `LogitDebt`: Class `Logit`, directly. Class `Bertrand`, by class `Logit`,
-#'   distance 2. (Legacy defect fixed: the legacy roxygen docs referred to a
-#'   misspelled `Bertran` class; corrected to `Bertrand` here.)
-#'
-#' @section Simplification from the legacy class:
-#' The legacy `LogitDebt` representation additionally declared
-#' `hFocalIntegral`, `gFocalIntegral`, `tOtherIntegral`, and `rOtherIntegral`
-#' function-valued slots. `hFocalIntegral`/`gFocalIntegral` were per-object
-#' closures over `shareOutParm` that duplicated the partial-Beta-moment
-#' integrals now provided by the shared, oracle-validated
-#' `beta_h_focal_integral()`/`beta_g_focal_integral()` helpers in
-#' `shared-beta-moments.R` -- the migrated `calcShares`/`calcSlopes` methods
-#' call those shared helpers directly (passing `shareOutParm` as explicit
-#' arguments) instead of storing per-object closures, so these two slots are
-#' no longer needed. `tOtherIntegral`/`rOtherIntegral` were dead code in the
-#' legacy package: they were extracted from the object in
-#' `calcShares(LogitDebt)` but never invoked (the actual multi-market
-#' "other-market" integrals are computed inline via local
-#' `integrateDerivOtherFun`/`integrateInsideOtherFun` closures or the
-#' `otherFun`/`tFun`/`rFun` closures already local to that method). Both
-#' slots are dropped from the migrated class; this is a representational
-#' simplification only, verified not to change any computed economics (no
-#' call sites existed for either slot in the legacy source).
+#'   distance 2.
 #'
 #' @author Charles Taragin \email{ctaragin+antitrustr@gmail.com}
 #' @examples

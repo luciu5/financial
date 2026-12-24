@@ -85,7 +85,26 @@
 #'   and balances to dollars. rate_scale and balance_scale specify other units.
 #' @param draw_ids Optional row positions within the input posterior.
 #' @param storage Cache demand primitives or derive them per simulation.
-#' @param panel Matching processed panel for indexed Stan data.
+#' @param panel For indexed Stan data, supply `row_id` matching the Stan row
+#'   number, `bank_id`, `market_id` and `county_fips`. Optional `tophold`
+#'   maps bank IDs one-to-one to holding-company labels.
+#' @details For row data omit `N`. Supply `bank_id`, `market_id`,
+#' `market_state_region_id`, `r_f` and, for each suffix `L` (loans) and
+#' `D` (deposits), `s_cond_L`, `market_size_L`, `r_L`, `W_L`, `H_out_L`
+#' and `out_iv_L` with the corresponding deposit fields. The two cost matrices
+#' must have equal column counts. Outside covariates and state IDs are constant
+#' within market. Supply `Z_psi` by treasury group (one per bank, `group_id`
+#' defaults to `bank_id`). Name `assets`, `liquid_assets` and
+#' `liquidity_pressure` by bank or use sorted bank order. Indexed Stan data
+#' include `N` and use positive `total_assets` by group in place of `assets`.
+#'
+#' For each suffix supply scalars `alpha_bar_L`, `sigma_alpha_state_L`,
+#' `alpha_out_L`, `log_phi_bar_L` and their deposit counterparts. Supply
+#' `alpha_state_raw_L` by state, `theta_out_L` by outside covariate and
+#' `eta_L` by cost covariate, likewise for deposits. Supply `gamma_kappa`
+#' by column of `Z_psi`. Omit zero-length vectors. Index from one as in
+#' `theta_out_L[1]` or `theta_out_L.1`; a scalar name suffices for length one.
+#' See `vignette("bank-liquidity-merger", package = "financial")`.
 #' @return A BankFit. Simulate the fit with a pair of holding-company IDs.
 #' @export
 bank_fit <- function(parameters,data,draw_ids=NULL,storage=c("cached","compact"),panel=NULL) {
@@ -109,7 +128,14 @@ bank_fit <- function(parameters,data,draw_ids=NULL,storage=c("cached","compact")
 #' @param county Use county-specific pricing within the merger footprint.
 #' @param exposure Minimum footprint exposure for repricing rivals.
 #' @param min_volume Minimum rival volume in dollars.
-#' @param history Optional prior-year county participation innovations.
+#' @param history Optional data frame of participation innovations with
+#'   `county`, `year`, `L` and `D`. Supply one finite pair per county and
+#'   year for at least three common prior years across included counties.
+#'   Supply numeric county codes matching `county_fips` and one evaluation
+#'   `year` in row data or the Stan panel.
+#' @details Merge exactly two distinct banks using either `pair` or
+#' `ownerPost`. The solver bounds rates from zero to 25% for loans and
+#' 20% for deposits, expanding each interval to include its baseline rate.
 #' @param mc.cores Number of parallel draws on platforms with fork support.
 #' @param ... Reserved.
 #' @return The fit with a representative BankMarket, draw-level paper tables,

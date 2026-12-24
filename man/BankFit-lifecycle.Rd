@@ -34,7 +34,11 @@
 
 \item{min_volume}{Minimum rival volume in dollars.}
 
-\item{history}{Optional prior-year county participation innovations.}
+\item{history}{Optional data frame of participation innovations with
+\code{county}, \code{year}, \code{L} and \code{D}. Supply one finite pair per county and
+year for at least three common prior years across included counties.
+Supply numeric county codes matching \code{county_fips} and one evaluation
+\code{year} in row data or the Stan panel.}
 }
 \value{
 The fit with a representative BankMarket, draw-level paper tables,
@@ -42,4 +46,9 @@ posterior summaries and source draw IDs in diagnostics.
 }
 \description{
 Simulate a bank merger under common ownership with separate or pooled treasuries
+}
+\details{
+Merge exactly two distinct banks using either \code{pair} or
+\code{ownerPost}. The solver bounds rates from zero to 25\% for loans and
+20\% for deposits, expanding each interval to include its baseline rate.
 }

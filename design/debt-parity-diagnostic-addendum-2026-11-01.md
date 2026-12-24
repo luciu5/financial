@@ -155,8 +155,8 @@ The repair does not derive new limited-liability payoff economics for that
 regime. Integration failures and unverified roots similarly return no alleged
 equilibrium. Existing numerical tolerances are retained or tightened.
 
-Compatibility: debt calibration now explicitly requires complete finite product
-margins. Legacy missing-margin inputs propagated unknown costs into firm profits
-and silently omitted the resulting invalid values; they did not identify the
-required default integrals. Such inputs now raise `financial_equilibrium_failure`
-with the affected product positions. This does not restrict bank calibration.
+At the time of this diagnostic, debt calibration required complete finite
+margins. Current versions support missing margins in one or two markets
+with a fixed outside-share law. Two-market fits require explicit matched
+product IDs. See [the debt guide](../vignettes/debt-default-merger.Rmd)
+for calibration requirements and examples.

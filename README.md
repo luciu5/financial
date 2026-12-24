@@ -87,7 +87,7 @@ data <- list(
   H_out_L = matrix(1, 6, 1), H_out_D = matrix(1, 6, 1),
   out_iv_L = rep(0, 6), out_iv_D = rep(0, 6),
   market_state_region_id = rep(1L, 6), group_id = bank_id,
-  Z_psi = matrix(0, 3, 1), equity = c(A = 10, B = 8, C = 12),
+  Z_psi = matrix(0, 3, 1),
   liquidity_pressure = c(A = 5, B = 4, C = 6),
   liquid_assets = c(A = 5, B = 4, C = 6), assets = c(A = 150, B = 120, C = 180)
 )

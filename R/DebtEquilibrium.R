@@ -1,22 +1,11 @@
 #' Prices, shares, costs and margins under limited liability
 #'
 #' `calcShares`, `calcSlopes`, `calcPrices`, `calcMC`, `calcMargins` methods
-#' for the `LogitDebt` class, migrated from
-#' `MergerDebt/R/Debt-methods.R` (SHA `ea727430`). Numerical repairs evaluate
-#' the inherited default-conditioned equations on their actual support and
-#' reject undefined conditioning or unverified equilibria.
-#'
-#' Per `design/ARCHITECTURE.md`: limited liability lives in the demand/share
+#' for the `LogitDebt` class. Limited liability enters the demand
 #' layer via the `s0Focal` default-threshold (profit = debt boundary),
-#' reshaping conditional logit shares through partial-Beta integrals. This
-#' inherited economic specification remains unchanged; zero-survival regimes
+#' reshaping conditional logit shares through partial-Beta integrals.
+#' Zero-survival regimes
 #' have no defined conditional shares and produce a structured error.
-#'
-#' The legacy per-object `hFocalIntegral`/`gFocalIntegral` closures are
-#' replaced by calls to the shared
-#' `beta_h_focal_integral()`/`beta_g_focal_integral()` helpers from
-#' `shared-beta-moments.R`, with algebraic moment prefactors that avoid
-#' underflow in ratios of Beta functions.
 #'
 #' @name LogitDebt-methods
 #' @param object A `LogitDebt` model or the `DebtFit` returned by [debt_fit()]

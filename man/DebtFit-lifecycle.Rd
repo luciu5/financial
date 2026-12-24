@@ -5,20 +5,25 @@
 \alias{simulate,DebtFit-method}
 \title{\code{simulate()}/\code{simulate_steps()}/\code{respecify()} for \code{DebtFit}}
 \usage{
-\S4method{simulate}{DebtFit}(object, ownerPost = NULL, debtPost = NULL, ...)
+\S4method{simulate}{DebtFit}(object, ownerPost = NULL, debtPost = NULL, ..., updates = NULL)
 }
 \arguments{
 \item{object}{A \code{DebtFit}.}
 
-\item{ownerPost}{A post-merger ownership vector or \code{NULL} to
+\item{ownerPost}{A vector of nonblank post-merger owner IDs or \code{NULL} to
 reuse \code{object}'s currently fitted post-merger ownership.}
 
 \item{debtPost}{Optional post-merger product-row payment contributions,
 summed by post-merger owner; default reuses the currently fitted
 \code{debtPost}.}
 
-\item{...}{Additional arguments forwarded to \code{\link[=calcPrices]{calcPrices()}} (e.g.
+\item{...}{Additional arguments forwarded to \code{\link[antitrust:calcPrices]{antitrust::calcPrices()}} (e.g.
 \code{isMax}).}
+
+\item{updates}{Optional data frame supplied by name instead of either
+vector. Include \code{productID}, \code{marketID}, and one or both of \code{ownerPost}
+and \code{debtPost}. Include each fitted product-market pair exactly once,
+in any order. An omitted value column retains the fitted values.}
 }
 \value{
 An updated \code{DebtFit}.
@@ -30,9 +35,29 @@ default/survival diagnostics; \code{simulate_steps()} and \code{respecify()} del
 error because sequential paths and primitive respecification are unsupported.
 The diagnostics use post-minus-pre differences, with missing comparisons for
 absorbed firm labels. See the debt task guide for the comparison baseline.
-Supply both vectors in fitted order, sorted by \code{ownerPre}, \code{productID},
-then \code{marketID}. Names do not reorder entries. Check the order with
+}
+\details{
+Supply stable \code{productID} values when fitting. Automatically generated
+IDs depend on the order of observations within each owner and market.
+If products appear only once, name each vector by \code{productID} in any order.
+Each named vector must cover every fitted ID exactly once. Names are
+matched independently and are never interpreted as owner IDs or labels.
+For products repeated across markets, use \code{updates} with both IDs.
+
+Unnamed vectors remain positional in fitted order, sorted by \code{ownerPre},
+\code{productID}, then \code{marketID}. Inspect this order with
 \code{data.frame(object@model@productID, object@model@marketID)}.
+Before version 0.2.0.9008, names were ignored. Use \code{unname()} only
+after verifying the fitted order if names are incidental.
 Every \code{debtPost} entry must be finite. Use zero for a row whose payment
 is already included on another row of the same post-merger firm.
+}
+\examples{
+fit <- debt_fit(prices = rep(10, 3), shares = c(.4, .3, .3),
+  margins = rep(.5, 3), productID = c("C", "A", "B"),
+  ownerPre = c("3", "1", "2"), ownerPost = c("3", "1", "1"),
+  debtPre = rep(.5, 3), mktSize = 1)
+result <- antitrust::simulate(fit, ownerPost = c(C = "3", A = "1", B = "1"),
+  debtPost = c(B = .45, C = .35, A = .6))
+financial_results(result)$prices
 }

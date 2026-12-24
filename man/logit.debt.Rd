@@ -58,7 +58,8 @@ product is sold in.}
 
 \item{productID}{A length k vector whose values indicate a product's
 identity. When omitted, occurrences are numbered within owner and market
-in input order. Two-market partial fits require explicit matched IDs.}
+in input order. Supply stable IDs for keyed simulations across fits.
+Two-market partial fits require explicit matched IDs.}
 
 \item{mktSize}{A length m vector equal to market size. If shares sum to
 one, this also equals the size of the market.

@@ -27,7 +27,9 @@ financial_results(object)
 \details{
 Pass the debt specification and named \code{\link{debt_fit}} inputs to
 \code{antitrust::calibrate_model()}. Omitting ownerPost uses the original owners.
-Supply merger ownership and payment vectors in fitted product order to simulate().
+Name ownership and payment vectors by unique product ID, or supply
+\code{updates} keyed by product and market. Unnamed vectors use fitted order.
+See \code{\link{DebtFit-lifecycle}} for the matching rules.
 For a DebtFit, \code{financial_results(fit)$prices} contains product labels
 without market IDs. When labels repeat across markets, identify each row with
 \code{cbind(marketID = fit@model@marketID, financial_results(fit)$prices)}.

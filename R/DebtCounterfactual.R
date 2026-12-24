@@ -36,7 +36,8 @@
 #' @param marketID A length k vector whose values indicate which market a
 #'   product is sold in.
 #' @param productID A length k vector whose values indicate a product's
-#'   identity.
+#'   identity. When omitted, occurrences are numbered within owner and market
+#'   in input order. Two-market partial fits require explicit matched IDs.
 #' @param mktSize A length m vector equal to market size. If shares sum to
 #'   one, this also equals the size of the market.
 #'
@@ -52,7 +53,8 @@
 #'   information to calibrate `shape1` and `shape2`. If `"uniform"`, then
 #'   `shape1 = shape2 = 1`.
 #' @param normIndex An integer specifying the product index against which
-#'   the mean values of all other products in a market are normalized.
+#'   the mean values of all other products in a market are normalized, in
+#'   the fitted product order (sorted by pre-merger owner and product ID).
 #' @param focal An integer (default 1) indicating which market is the
 #'   "focal" market.
 #' @param mcDelta A length k vector where each element equals the
@@ -191,14 +193,16 @@ logit.debt <- function(prices, shares, margins,
     }
 
     if (missing(productID)) {
-        nFirmProds <- tapply(prices, ownerPre, length)
-        productID <- unlist(sapply(nFirmProds, function(x) 1:x), use.names = FALSE)
+        productID <- stats::ave(seq_along(prices), ownerPre, marketID, FUN = seq_along)
         productID <- paste0(ownerPre, productID)
     }
 
+    if (length(priceStart) != length(prices) || (!missing(labels) && length(labels) != length(prices))) {
+        stop("priceStart and labels must each contain one value per product row")
+    }
     mktData <- data.frame(
         marketID, productID, prices, shares, margins, ownerPre, ownerPost,
-        debtPre, debtPost, mcDelta
+        debtPre, debtPost, mcDelta, priceStart
     )
 
     if (missing(parmsStart)) {
@@ -209,13 +213,10 @@ logit.debt <- function(prices, shares, margins,
     }
 
     row_order <- with(mktData, order(ownerPre, productID, marketID))
-    if (two_market_partial) {
-        priceStart <- priceStart[row_order]
-        if (!missing(labels)) labels <- labels[row_order]
-    }
+    if (!missing(labels)) mktData$labels <- labels
     mktData <- mktData[row_order, ]
 
-    if (missing(labels)) labels <- with(mktData, paste(ownerPre, productID, marketID, sep = ":"))
+    if (missing(labels)) mktData$labels <- with(mktData, paste(ownerPre, productID, marketID, sep = ":"))
     nMarkets <- length(unique(marketID))
 
     ## Create LogitDebt container to store relevant data
@@ -235,9 +236,9 @@ logit.debt <- function(prices, shares, margins,
         subset = rep(TRUE, length(mktData$prices)),
         marketID = as.character(mktData$marketID),
         productID = as.character(mktData$productID),
-        priceStart = priceStart,
+        priceStart = mktData$priceStart,
         parmsStart = parmsStart,
-        labels = labels
+        labels = mktData$labels
     )
 
     if (!missing(control.slopes)) {

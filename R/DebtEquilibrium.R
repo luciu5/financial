@@ -306,8 +306,8 @@ NULL
     # only to bracket a root, never to condition on zero survival.
     k_min <- min_markup * (1 - firm_share)
     k_max <- vapply(firms, function(f) implied_k(max_markup[f], f), numeric(1))
-    lower <- max(k_min, 1e-3)
-    upper <- min(k_max, 1e10)
+    lower <- max(0, k_min)
+    upper <- min(k_max)
     if (lower > upper || upper <= max(k_min)) {
         .debt_stop("equilibrium_failure", "firm solvency and cost bounds admit no common demand slope")
     }
@@ -325,7 +325,7 @@ NULL
     if (!is.null(inverse_slope)) {
         # calcMC() reconstructs k from the stored alpha. Allow a round-trip
         # of one floating-point division at a binding upper bound.
-        if (isTRUE(all.equal(inverse_slope, upper, tolerance = 4 * .Machine$double.eps))) {
+        if (abs(inverse_slope / upper - 1) <= 4 * .Machine$double.eps) {
             inverse_slope <- upper
         }
     } else {
@@ -601,7 +601,9 @@ setMethod(
     f = "calcPrices",
     signature = "LogitDebt",
     definition = function(object, preMerger = TRUE, isMax = FALSE, ...) {
-        priceStart <- object@priceStart
+        # Solve partial fits in price units relative to the baseline minimum.
+        unit <- if (anyNA(object@margins)) min(object@prices) else 1
+        priceStart <- object@priceStart / unit
 
         if (preMerger) {
             owner <- object@ownerPre
@@ -615,6 +617,7 @@ setMethod(
 
         ## Define system of FOC as a function of prices
         FOC <- function(priceCand) {
+            priceCand <- priceCand * unit
             if (preMerger) {
                 thisObj@pricePre <- priceCand
             } else {
@@ -625,7 +628,7 @@ setMethod(
 
             thisFOC <- priceCand - mc - thisMargin
 
-            return(thisFOC)
+            return(thisFOC / unit)
         }
 
         # Validate the initial economic state before invoking a solver, which
@@ -676,7 +679,7 @@ setMethod(
             }
         }
 
-        priceEst <- minResult$par
+        priceEst <- minResult$par * unit
         names(priceEst) <- object@labels
 
         return(priceEst)

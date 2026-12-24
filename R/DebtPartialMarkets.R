@@ -92,9 +92,8 @@
     upper <- rep(1, n)
     if (!fixed) {
         start <- c(start, implied(1L, start[1:2]))
-        lower <- c(lower, 1e-3 / unit)
-        upper <- c(upper, pmin(1, 1e10 / unit))
-        if (any(lower >= upper)) .debt_stop("equilibrium_failure", "no admissible two-market demand slope")
+        lower <- c(lower, 0, 0)
+        upper <- c(upper, 1, 1)
         start <- pmin(upper, pmax(lower, start))
     }
     fit <- nloptr::nloptr(start, eval_f = loss, lb = lower, ub = upper,
@@ -104,7 +103,7 @@
     x <- fit$solution
     eq <- equations(x)
     if (!(fit$status %in% 1:4) || any(!is.finite(x)) || any(x < lower | x > upper) ||
-        max(abs(eq$constraints)) > 1e-7 || any(solvency(x)$constraints >= 0)) {
+        any(scaled_k(x) <= 0) || max(abs(eq$constraints)) > 1e-7 || any(solvency(x)$constraints >= 0)) {
         .debt_stop("equilibrium_failure", paste("two-market partial calibration failed feasibility or convergence:", fit$message))
     }
     if (!fixed) {

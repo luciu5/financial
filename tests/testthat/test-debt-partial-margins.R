@@ -130,3 +130,75 @@ test_that("rounded casino inputs recover independent constrained equilibrium for
     expect_equal(as.numeric(index(fixed)), c(3.6626758, .9521646), tolerance = 1e-5)
     expect_equal(as.numeric(index(updated)), c(5.273122, 1.0161141), tolerance = 1e-5)
 })
+
+test_that("partial-margin calibration and merger prices are invariant to currency units", {
+    for (markets in 1:2) {
+        prices <- if (markets == 1) c(3, 4) else c(3, 5, 4, 6)
+        k <- seq_len(markets)
+        share <- c(.4, .6)
+        # With debt equal to half of total conditional profit, the
+        # sales-weighted inside shares are 7/9 and 3/4 respectively.
+        inside <- if (markets == 1) 7/9 else 3/4
+        markup <- as.numeric(outer(k, 1 / (1 - inside * share)))
+        debt <- .5 * markup * rep(share, each = markets) / rep(k, 2)
+        margins <- markup / prices
+        margins[if (markets == 1) 2 else c(2, 3)] <- NA
+        run <- function(unit) debt_fit(prices * unit, rep(share, each = markets),
+            margins, ownerPre = rep(c("A", "B"), each = markets),
+            ownerPost = rep("AB", length(prices)), marketID = rep(k, 2),
+            productID = rep(c("x", "y"), each = markets), debtPre = debt * unit,
+            mktSize = 1/k, density = "uniform")
+        base <- run(1)
+        for (unit in c(1e-5, 1e12)) {
+            fit <- run(unit)
+            expect_equal(-1 / fit@parameters$alpha / unit, k, tolerance = 1e-6)
+            expect_equal(unname(calcMC(fit)) / unit, prices - markup, tolerance = 1e-6)
+            expect_equal(calcPrices(fit, FALSE) / unit, calcPrices(base, FALSE), tolerance = 1e-6)
+            expect_equal(calcMargins(fit), calcMargins(base), tolerance = 1e-6)
+        }
+    }
+})
+
+test_that("debt sorting applies the same permutation to every product row", {
+    for (markets in 1:2) {
+        m <- rep(seq_len(markets), 3)
+        firm <- rep(letters[1:3], each = markets)
+        s <- rep(c(.2, .3, .5), each = markets)
+        p <- seq_along(s) + 4
+        rows <- list(prices = p, shares = s, margins = m / (1 - 2*s/3) / p,
+            ownerPre = firm, ownerPost = ifelse(firm == "b", "a", firm),
+            marketID = m, productID = firm, labels = paste(firm, m),
+            debtPre = rep(0, length(p)), debtPost = p / 100,
+            mcDelta = -seq_along(p) / 100, priceStart = p * 1.01)
+        for (partial in c(FALSE, TRUE)) {
+            if (partial) rows$margins[length(p)] <- NA
+            fit <- function(i) do.call(debt_fit, c(lapply(rows, function(x) x[i]),
+                list(density = "uniform", mktSize = seq_len(markets))))
+            base <- fit(seq_along(p))
+            shuffled <- fit(rev(seq_along(p)))
+            for (field in names(rows)) {
+                expect_equal(methods::slot(shuffled@model, field), methods::slot(base@model, field))
+            }
+            expect_equal(calcPrices(shuffled, FALSE), calcPrices(base, FALSE))
+        }
+    }
+})
+
+test_that("implicit IDs count products within each owner and market", {
+    for (markets in 1:2) {
+        owner <- rep(c("A", "B", "A"), markets)
+        market <- rep(seq_len(markets), each = 3)
+        shares <- rep(c(.2, .3, .5), markets)
+        prices <- rep(c(5, 6, 7), markets)
+        firm_share <- rep(c(.7, .3, .7), markets)
+        args <- list(prices = prices, shares = shares, marketID = market,
+            ownerPre = owner, ownerPost = owner, density = "uniform",
+            margins = market / ((1 - 2 * firm_share / 3) * prices))
+        expected <- rep(c("A1", "B1", "A2"), markets)
+        expect_warning(fit <- do.call(debt_fit, args), "ownerPost.*ownerPre.*same")
+        ord <- order(owner, expected, market)
+        expect_equal(fit@model@productID, expected[ord])
+        expect_equal(fit@model@prices, prices[ord])
+        expect_equal(fit@model@marketID, as.character(market[ord]))
+    }
+})

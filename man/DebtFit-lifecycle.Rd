@@ -17,7 +17,7 @@ reuse \code{object}'s currently fitted post-merger ownership.}
 summed by post-merger owner; default reuses the currently fitted
 \code{debtPost}.}
 
-\item{...}{Additional arguments forwarded to \code{\link[=calcPrices]{calcPrices()}} (e.g.
+\item{...}{Additional arguments forwarded to \code{\link[antitrust:calcPrices]{antitrust::calcPrices()}} (e.g.
 \code{isMax}).}
 
 \item{updates}{Optional data frame supplied by name instead of either

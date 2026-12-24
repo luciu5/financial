@@ -304,7 +304,7 @@ debt_fit <- function(...) {
 #' @param debtPost Optional post-merger product-row payment contributions,
 #'   summed by post-merger owner; default reuses the currently fitted
 #'   `debtPost`.
-#' @param ... Additional arguments forwarded to [calcPrices()] (e.g.
+#' @param ... Additional arguments forwarded to [antitrust::calcPrices()] (e.g.
 #'   `isMax`).
 #' @param updates Optional data frame supplied by name instead of either
 #'   vector. Include `productID`, `marketID`, and one or both of `ownerPost`

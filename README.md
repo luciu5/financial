@@ -50,16 +50,16 @@ bundles built with vignettes also provide `browseVignettes("financial")`.
 ### A valid single-market debt merger
 
 Here three independent single-product firms each owe 0.5, and owner `"1"` acquires
-product 2 while taking on both obligations.
+product B while taking on both obligations.
 
 ```r
 fit <- antitrust::calibrate_model(financial::model_spec("debt"),
   prices = c(10, 10, 10), shares = c(.3, .3, .4),
   margins = c(.5, .5, .5),
-  ownerPre = c("1", "2", "3"),
+  productID = c("A", "B", "C"), ownerPre = c("1", "2", "3"),
   debtPre = c(.5, .5, .5), mktSize = 1, density = "beta"
 )
-debt <- antitrust::simulate(fit, ownerPost = c("1", "1", "3"))
+debt <- antitrust::simulate(fit, ownerPost = c(C = "3", A = "1", B = "1"))
 antitrust::checkEquilibrium(debt)
 financial_results(debt)$prices
 financial_results(debt)$uncertainty_delta
@@ -67,6 +67,10 @@ financial_results(debt)$uncertainty_delta
 
 The calibration uses pre-merger ownership as the baseline. Each call to
 `simulate()` can compare another ownership or payment scenario with that baseline.
+Give products stable IDs and name each vector by product ID, in any order.
+For IDs shared by several markets, use an `updates` data frame with one row
+per `productID` and `marketID` pair as shown in the debt guide. Unnamed
+vectors still use fitted row order.
 
 ### A bank merger from point estimates
 

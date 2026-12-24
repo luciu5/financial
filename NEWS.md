@@ -1,3 +1,11 @@
+# financial 0.2.0.9008
+
+- `simulate()` on a `DebtFit` matches named `ownerPost` and `debtPost`
+  vectors by unique product ID. Earlier versions ignored names. Unnamed
+  vectors still use fitted row order. For repeated product IDs, pass an
+  `updates` data frame keyed by `productID` and `marketID`. Incomplete,
+  duplicate or unknown keys now raise errors.
+
 # financial 0.2.0.9007
 
 - Partial-margin debt fits respect changes of currency units. Sorting debt-model inputs now keeps product labels and solver starting prices aligned.

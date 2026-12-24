@@ -29,7 +29,8 @@
 #'   product is sold in.
 #' @param productID A length k vector whose values indicate a product's
 #'   identity. When omitted, occurrences are numbered within owner and market
-#'   in input order. Two-market partial fits require explicit matched IDs.
+#'   in input order. Supply stable IDs for keyed simulations across fits.
+#'   Two-market partial fits require explicit matched IDs.
 #' @param mktSize A length m vector equal to market size. If shares sum to
 #'   one, this also equals the size of the market.
 #'   The default assigns one unit to each market.
@@ -281,9 +282,19 @@ debt_fit <- function(...) {
 #' error because sequential paths and primitive respecification are unsupported.
 #' The diagnostics use post-minus-pre differences, with missing comparisons for
 #' absorbed firm labels. See the debt task guide for the comparison baseline.
-#' Supply both vectors in fitted order, sorted by `ownerPre`, `productID`,
-#' then `marketID`. Names do not reorder entries. Check the order with
+#'
+#' Supply stable `productID` values when fitting. Automatically generated
+#' IDs depend on the order of observations within each owner and market.
+#' If products appear only once, name each vector by `productID` in any order.
+#' Each named vector must cover every fitted ID exactly once. Names are
+#' matched independently and are never interpreted as owner IDs or labels.
+#' For products repeated across markets, use `updates` with both IDs.
+#'
+#' Unnamed vectors remain positional in fitted order, sorted by `ownerPre`,
+#' `productID`, then `marketID`. Inspect this order with
 #' `data.frame(object@model@productID, object@model@marketID)`.
+#' Before version 0.2.0.9008, names were ignored. Use `unname()` only
+#' after verifying the fitted order if names are incidental.
 #' Every `debtPost` entry must be finite. Use zero for a row whose payment
 #' is already included on another row of the same post-merger firm.
 #'
@@ -295,7 +306,19 @@ debt_fit <- function(...) {
 #'   `debtPost`.
 #' @param ... Additional arguments forwarded to [calcPrices()] (e.g.
 #'   `isMax`).
+#' @param updates Optional data frame supplied by name instead of either
+#'   vector. Include `productID`, `marketID`, and one or both of `ownerPost`
+#'   and `debtPost`. Include each fitted product-market pair exactly once,
+#'   in any order. An omitted value column retains the fitted values.
 #' @return An updated `DebtFit`.
+#' @examples
+#' fit <- debt_fit(prices = rep(10, 3), shares = c(.4, .3, .3),
+#'   margins = rep(.5, 3), productID = c("C", "A", "B"),
+#'   ownerPre = c("3", "1", "2"), ownerPost = c("3", "1", "1"),
+#'   debtPre = rep(.5, 3), mktSize = 1)
+#' result <- antitrust::simulate(fit, ownerPost = c(C = "3", A = "1", B = "1"),
+#'   debtPost = c(B = .45, C = .35, A = .6))
+#' financial_results(result)$prices
 #' @name DebtFit-lifecycle
 #' @rdname DebtFit-lifecycle
 NULL
@@ -322,11 +345,63 @@ NULL
     )
 }
 
+# Map a complete set of keys to fitted rows. Encode pairs with integer
+# positions so punctuation in either user-supplied ID cannot create aliases.
+.debt_update_order <- function(model, productID, marketID = NULL) {
+    id <- function(x) {
+        if (!is.atomic(x) || !is.null(dim(x)) || anyNA(x) ||
+            any(!nzchar(trimws(as.character(x)))))
+            stop("Each productID and marketID must be a nonmissing, nonblank identifier.")
+        as.character(x)
+    }
+    fitted <- id(model@productID)
+    supplied <- id(productID)
+    if (is.null(marketID)) {
+        if (anyDuplicated(fitted))
+            stop("Named vectors require unique productID values. Use updates with productID and marketID.")
+    } else {
+        markets <- id(model@marketID)
+        pair <- function(p, m) paste(match(p, fitted), match(m, markets))
+        supplied <- pair(supplied, id(marketID))
+        fitted <- pair(fitted, markets)
+        if (anyDuplicated(fitted))
+            stop("Fitted productID and marketID pairs must be unique for keyed updates.")
+    }
+    index <- match(fitted, supplied)
+    if (length(supplied) != length(fitted) || anyDuplicated(supplied) || anyNA(index))
+        stop("Supply each fitted productID or productID and marketID pair exactly once.")
+    index
+}
+
 #' @rdname DebtFit-lifecycle
 #' @export
-setMethod("simulate", "DebtFit", function(object, ownerPost = NULL, debtPost = NULL, ...) {
+setMethod("simulate", "DebtFit", function(object, ownerPost = NULL, debtPost = NULL, ...,
+                                         updates = NULL) {
     model <- object@model
-
+    if (!is.null(updates)) {
+        if (!is.null(ownerPost) || !is.null(debtPost))
+            stop("Supply updates or post-merger vectors, not both.")
+        keys <- c("productID", "marketID")
+        values <- c("ownerPost", "debtPost")
+        fields <- names(updates)
+        if (!is.data.frame(updates) || anyDuplicated(fields) ||
+            !all(keys %in% fields) || !any(values %in% fields) ||
+            !all(fields %in% c(keys, values)))
+            stop("updates must be a data frame with productID, marketID and ownerPost and/or debtPost.")
+        index <- .debt_update_order(model, updates[["productID"]], updates[["marketID"]])
+        ownerPost <- updates[["ownerPost"]]
+        debtPost <- updates[["debtPost"]]
+    }
+    align <- function(x) {
+        if (is.null(x)) return(NULL)
+        if (!is.atomic(x) || !is.null(dim(x)))
+            stop("Supply ownerPost and debtPost as vectors.")
+        if (!is.null(updates)) return(x[index])
+        if (is.null(names(x))) return(x)
+        x[.debt_update_order(model, names(x))]
+    }
+    ownerPost <- align(ownerPost)
+    debtPost <- align(debtPost)
     n <- length(model@pricePre)
     if (!is.null(ownerPost) && (length(ownerPost) != n || anyNA(ownerPost)))
         stop("Supply one ownerPost per product.")

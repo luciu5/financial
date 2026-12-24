@@ -26,16 +26,16 @@ Bayesian estimation or CmdStan installation required.
 ## Fit and re-solve the small market
 
 The three products initially have separate owners. Owner `"1"` buys
-product 2. All margins are finite and expressed as proportions of price.
+product B. All margins are finite and expressed as proportions of price.
 
 ```{r debt-fit}
 fit <- antitrust::calibrate_model(financial::model_spec("debt"),
   prices = c(10, 10, 10), shares = c(.3, .3, .4),
   margins = c(.5, .5, .5),
-  ownerPre = c("1", "2", "3"),
+  productID = c("A", "B", "C"), ownerPre = c("1", "2", "3"),
   debtPre = c(.5, .5, .5), mktSize = 1, density = "beta"
 )
-result <- antitrust::simulate(fit, ownerPost = c("1", "1", "3"))
+result <- antitrust::simulate(fit, ownerPost = c(C = "3", A = "1", B = "1"))
 out <- financial::financial_results(result)
 price_table <- out$prices
 price_table$change <- price_table$post - price_table$pre
@@ -43,10 +43,10 @@ knitr::kable(price_table, digits = 4,
              caption = "Price levels and post-minus-pre changes (currency per unit).")
 ```
 
-Product 1's price goes from `r sprintf("%.2f", price_table$pre[1])` to
+Product A's price goes from `r sprintf("%.2f", price_table$pre[1])` to
 `r sprintf("%.2f", price_table$post[1])` per unit, a change of
 `r sprintf("%+.2f", 100 * price_table$change[1] / price_table$pre[1])`%.
-The buyer now earns the margin on product 2 when customers switch to it.
+The buyer now earns the margin on product B when customers switch to it.
 The simulation holds marginal costs fixed and lets the buyer set both prices
 while servicing both debt payments. The independent rival's price changes by
 `r sprintf("%+.2f", 100 * price_table$change[3] / price_table$pre[3])`%.
@@ -55,7 +55,15 @@ The opening call to `calibrate_model()` uses `financial::model_spec("debt")`
 to select `financial::debt_fit()`. With only `ownerPre` supplied, it fits
 the original ownership structure. To compare another merger, reuse `fit`
 in `simulate()` and supply a new `ownerPost` and, if needed, `debtPost`,
-both in product order.
+naming each vector by product ID. In this example, C comes first in the
+ownership vector but remains with owner "3". Supply stable `productID`
+values when fitting because generated IDs depend on the input order within
+each owner and market. Each named vector must cover all products exactly once.
+
+Unnamed vectors still follow fitted order, sorted by `ownerPre`, `productID`,
+then `marketID`. Earlier versions ignored names. If your old code supplied
+incidental names, check that order before using `unname()`. For repeated
+product IDs, supply the paired keys shown in the casino example below.
 
 ## Keep products, firms and payment units distinct
 
@@ -116,7 +124,7 @@ Owner 1's default probability goes from
 `r signif(100 * buyer$default_pre, 4)`% before the merger to
 `r signif(100 * buyer$default_post, 4)`% afterward, a change of
 `r signif(100 * buyer$default_change, 4)` percentage points.
-Before the merger, owner 1 uses product 1's profits to service its own
+Before the merger, owner 1 uses product A's profits to service its own
 debt. Afterward, it uses profits from both products to service both
 obligations. Owner 2 no longer owes a separate payment, so its postmerger
 default probability is recorded as `NA`. Independent owner 3's probability
@@ -172,10 +180,11 @@ casino_fit <- function(payment) {
 }
 base <- casino_fit(numeric(nrow(d)))
 fixed <- casino_fit(d$debtPre)
-# simulate() follows the fitted product order. Assign each payment once.
-model <- fixed@model
-updated <- d$debtPost[match(model@productID, d$property)] * (model@marketID == "slots")
-observed <- antitrust::simulate(fixed, debtPost = updated)
+# Each property appears in both markets. Charge the payment once, on slots.
+updated <- data.frame(productID = rep(d$property, 2),
+                      marketID = rep(games, each = nrow(d)),
+                      debtPost = c(d$debtPost, numeric(nrow(d))))
+observed <- antitrust::simulate(fixed, updates = updated)
 price_index <- function(fit) {
     m <- fit@model
     q <- antitrust::calcShares(fit, FALSE, insideOnly = TRUE)
@@ -222,6 +231,7 @@ Their slot prices differ, which prevents both fitted proportional margins
 from equaling one.
 
 ```{r casino-targets}
+model <- fixed@model
 party_slots <- with(d, property[slotMargin %in% 1])
 i <- which(model@marketID == "slots" & model@productID %in% party_slots)
 knitr::kable(data.frame(property = model@productID[i],

@@ -72,8 +72,8 @@ setMethod(
             shares <- TRUE
         }
 
-        outPre <- calcShares(object, preMerger = TRUE, revenue = revenue, insideOnly = insideOnly) * 100
-        outPost <- calcShares(object, preMerger = FALSE, revenue = revenue, insideOnly = insideOnly) * 100
+        outPre <- calcShares(object, pre = TRUE, revenue = revenue, insideOnly = insideOnly) * 100
+        outPost <- calcShares(object, pre = FALSE, revenue = revenue, insideOnly = insideOnly) * 100
 
         sumlabels <- paste("shares", c("Pre", "Post"), sep = "")
 

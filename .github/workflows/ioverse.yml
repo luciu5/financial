@@ -31,4 +31,8 @@ jobs:
   fast:
     uses: oligopod/ioverse/.github/workflows/fast.yml@main
     with:
-      extras: any::posterior
+      # Test this coordinated API change before its dependencies reach R-universe.
+      extras: >-
+        ${{ github.event.pull_request.number == 9
+            && 'any::posterior, github::oligopod/antitrust@fa91bd80fd59976b86391b7be02243ad62d268bc'
+            || 'any::posterior' }}

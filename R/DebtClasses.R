@@ -130,7 +130,7 @@ setClass(
 #' ownership and debt specified for the proposed merger. Use
 #' [antitrust::calcPrices()], [antitrust::calcShares()], [antitrust::calcMC()]
 #' and [antitrust::calcMargins()] directly on the fit. The default selects
-#' the pre-merger state. Supply `preMerger = FALSE` to examine what changes
+#' the pre-merger state. Supply `pre = FALSE` to examine what changes
 #' when the proposed owners take on the specified payment obligations.
 #'
 #' [debt_fit()] constructs the fit. Its `model` slot holds the underlying

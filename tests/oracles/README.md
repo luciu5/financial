@@ -105,7 +105,7 @@ randomness exists" instruction.
   `sCond`, `profitsCond` (= `mktSize * (pricePre-mcPre) * sCond`, aggregated
   to firm level), and both the manually-computed closed form
   `s0Focal = 1 - debt/profitsCond` and the package's own
-  `calcShares(preMerger=TRUE, outSideOnly=TRUE)` result for comparison.
+  `calcShares(pre=TRUE, outSideOnly=TRUE)` result for comparison.
   **Caveat found while probing**: with the doc example's debt levels
   (`c(2,3,1)` on this smaller synthetic profit base), `1 - debt/profit` goes
   NEGATIVE for two firms, and the package's internal `shareOutFocal` clips to

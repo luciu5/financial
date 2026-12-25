@@ -85,7 +85,7 @@ setMethod("checkEquilibrium", "LogitDebt",
         stage <- function(pre) {
             p <- if (pre) object@pricePre else object@pricePost
             mc <- if (pre) object@mcPre else object@mcPost
-            residual <- p - mc - calcMargins(object, preMerger = pre, level = TRUE)
+            residual <- p - mc - calcMargins(object, pre = pre, level = TRUE)
             .check_rows(if (pre) "pre" else "post", "relative price FOC",
                         as.character(object@productID), residual / p, tolerance)
         }

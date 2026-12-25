@@ -221,8 +221,8 @@ logit.debt <- function(prices, shares, margins,
     result@mcPost <- calcMC(result, FALSE)
 
     ## Solve Non-Linear System for Price Changes
-    result@pricePre <- calcPrices(result, preMerger = TRUE, isMax = isMax, ...)
-    result@pricePost <- calcPrices(result, preMerger = FALSE, isMax = isMax, ...)
+    result@pricePre <- calcPrices(result, pre = TRUE, isMax = isMax, ...)
+    result@pricePost <- calcPrices(result, pre = FALSE, isMax = isMax, ...)
 
     return(result)
 }
@@ -412,8 +412,8 @@ setMethod("simulate", "DebtFit", function(object, ownerPost = NULL, debtPost = N
     if (!is.null(ownerPost)) model@ownerPost <- as.character(ownerPost)
     if (!is.null(debtPost)) model@debtPost <- as.numeric(debtPost)
 
-    model@mcPost <- calcMC(model, preMerger = FALSE)
-    model@pricePost <- calcPrices(model, preMerger = FALSE, ...)
+    model@mcPost <- calcMC(model, pre = FALSE)
+    model@pricePost <- calcPrices(model, pre = FALSE, ...)
 
     object@model <- model
     object@diagnostics$route <- "simulate"

@@ -17,38 +17,38 @@
 
 \S4method{calcShares}{LogitDebt}(
   object,
-  preMerger = TRUE,
+  pre = TRUE,
   revenue = FALSE,
   insideOnly = FALSE,
   outSideOnly = FALSE
 )
 
-\S4method{calcPrices}{LogitDebt}(object, preMerger = TRUE, isMax = FALSE, ...)
+\S4method{calcPrices}{LogitDebt}(object, pre = TRUE, isMax = FALSE, ...)
 
-\S4method{calcMC}{LogitDebt}(object, preMerger = TRUE)
+\S4method{calcMC}{LogitDebt}(object, pre = TRUE)
 
-\S4method{calcMargins}{LogitDebt}(object, preMerger = TRUE, level = FALSE)
+\S4method{calcMargins}{LogitDebt}(object, pre = TRUE, level = FALSE)
 
-\S4method{calcPrices}{DebtFit}(object, preMerger = TRUE, isMax = FALSE, ...)
+\S4method{calcPrices}{DebtFit}(object, pre = TRUE, isMax = FALSE, ...)
 
 \S4method{calcShares}{DebtFit}(
   object,
-  preMerger = TRUE,
+  pre = TRUE,
   revenue = FALSE,
   insideOnly = FALSE,
   outSideOnly = FALSE
 )
 
-\S4method{calcMC}{DebtFit}(object, preMerger = TRUE)
+\S4method{calcMC}{DebtFit}(object, pre = TRUE)
 
-\S4method{calcMargins}{DebtFit}(object, preMerger = TRUE, level = FALSE)
+\S4method{calcMargins}{DebtFit}(object, pre = TRUE, level = FALSE)
 }
 \arguments{
 \item{object}{A \code{LogitDebt} model or the \code{DebtFit} returned by \code{\link[=debt_fit]{debt_fit()}}
 or \code{\link[antitrust:simulate]{antitrust::simulate()}}. Both contain the pre- and post-merger states.
 Demand calibration with \code{calcSlopes()} takes a \code{LogitDebt} model.}
 
-\item{preMerger}{when \code{TRUE}, computes equilibrium prices/shares/margins
+\item{pre}{when \code{TRUE}, computes equilibrium prices/shares/margins
 under the pre-merger regime. When \code{FALSE}, calculates the post-merger
 equivalent. Default is \code{TRUE}.}
 

@@ -1,3 +1,8 @@
+# financial 0.2.0.9009
+
+- Use `pre` to select the state before a counterfactual (`TRUE`) or its
+  outcome (`FALSE`). The argument name has changed. Defaults are unchanged.
+
 # financial 0.2.0.9008
 
 - `simulate()` on a `DebtFit` matches named `ownerPost` and `debtPost`

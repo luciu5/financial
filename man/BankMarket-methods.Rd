@@ -9,20 +9,20 @@
 \alias{calcSlopes,BankMarket-method}
 \title{Inspect the representative bank merger solution}
 \usage{
-\S4method{calcPrices}{BankMarket}(object, preMerger = TRUE, dynamicLiquidity = TRUE, ...)
+\S4method{calcPrices}{BankMarket}(object, pre = TRUE, dynamicLiquidity = TRUE, ...)
 
-\S4method{calcShares}{BankMarket}(object, preMerger = TRUE, ...)
+\S4method{calcShares}{BankMarket}(object, pre = TRUE, ...)
 
-\S4method{calcMC}{BankMarket}(object, preMerger = TRUE, ...)
+\S4method{calcMC}{BankMarket}(object, pre = TRUE, ...)
 
-\S4method{calcMargins}{BankMarket}(object, preMerger = TRUE, ...)
+\S4method{calcMargins}{BankMarket}(object, pre = TRUE, ...)
 
 \S4method{calcSlopes}{BankMarket}(object, ...)
 }
 \arguments{
 \item{object}{A solved BankMarket.}
 
-\item{preMerger}{Select observed rates or the post-merger solution.}
+\item{pre}{Select observed rates or the post-merger solution.}
 
 \item{dynamicLiquidity}{Use the pooled treasury for post-merger results.}
 

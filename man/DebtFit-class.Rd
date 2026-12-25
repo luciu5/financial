@@ -9,7 +9,7 @@ A \code{DebtFit} stores the pre-merger market and the equilibrium under the
 ownership and debt specified for the proposed merger. Use
 \code{\link[antitrust:calcPrices]{antitrust::calcPrices()}}, \code{\link[antitrust:calcShares]{antitrust::calcShares()}}, \code{\link[antitrust:calcMC]{antitrust::calcMC()}}
 and \code{\link[antitrust:calcMargins]{antitrust::calcMargins()}} directly on the fit. The default selects
-the pre-merger state. Supply \code{preMerger = FALSE} to examine what changes
+the pre-merger state. Supply \code{pre = FALSE} to examine what changes
 when the proposed owners take on the specified payment obligations.
 }
 \details{

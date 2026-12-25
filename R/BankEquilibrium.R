@@ -1,29 +1,29 @@
 #' Inspect the representative bank merger solution
 #' @param object A solved BankMarket.
-#' @param preMerger Select observed rates or the post-merger solution.
+#' @param pre Select observed rates or the post-merger solution.
 #' @param dynamicLiquidity Use the pooled treasury for post-merger results.
 #' @param ... Reserved.
 #' @name BankMarket-methods
 #' @aliases calcPrices,BankMarket-method
 #' @export
-setMethod("calcPrices","BankMarket",function(object,preMerger=TRUE,dynamicLiquidity=TRUE,...)
-  .bank_stage(object,preMerger,dynamicLiquidity)$rates)
+setMethod("calcPrices","BankMarket",function(object,pre=TRUE,dynamicLiquidity=TRUE,...)
+  .bank_stage(object,pre,dynamicLiquidity)$rates)
 
-.bank_stage <- function(object,preMerger,dynamicLiquidity=TRUE) {
-  if(preMerger) object@result$pre else if(dynamicLiquidity) object@result$full else object@result$comp
+.bank_stage <- function(object,pre,dynamicLiquidity=TRUE) {
+  if(pre) object@result$pre else if(dynamicLiquidity) object@result$full else object@result$comp
 }
 
 #' @rdname BankMarket-methods
 #' @export
-setMethod("calcShares","BankMarket",function(object,preMerger=TRUE,...) {
-  stage <- .bank_stage(object,preMerger,...)
+setMethod("calcShares","BankMarket",function(object,pre=TRUE,...) {
+  stage <- .bank_stage(object,pre,...)
   m <- object@result$game$rows$m
   lapply(stage$demand,function(p) p$a*p$m1[m])
 })
 #' @rdname BankMarket-methods
 #' @export
-setMethod("calcMC","BankMarket",function(object,preMerger=TRUE,...) {
-  stage <- .bank_stage(object,preMerger,...)
+setMethod("calcMC","BankMarket",function(object,pre=TRUE,...) {
+  stage <- .bank_stage(object,pre,...)
   game <- object@result$game
   rows <- game$rows
   active <- rows$i>0
@@ -43,8 +43,8 @@ setMethod("calcMC","BankMarket",function(object,preMerger=TRUE,...) {
 })
 #' @rdname BankMarket-methods
 #' @export
-setMethod("calcMargins","BankMarket",function(object,preMerger=TRUE,...) {
-  stage <- .bank_stage(object,preMerger,...)
+setMethod("calcMargins","BankMarket",function(object,pre=TRUE,...) {
+  stage <- .bank_stage(object,pre,...)
   game <- object@result$game
   n <- length(game$instrument_bank)
   setNames(lapply(seq_along(game$sides),function(k) {

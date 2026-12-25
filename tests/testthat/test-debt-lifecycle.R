@@ -87,7 +87,7 @@ test_that("simulate(DebtFit) recomputes post-merger prices and emits uncertainty
 test_that("debt fit readers retain both ownership states and default conditioning", {
     set.seed(1)
     fit <- do.call(debt_fit, .mk_debt_args())
-    expect_equal(calcPrices(fit), calcPrices(fit@model, preMerger = TRUE))
+    expect_equal(calcPrices(fit), calcPrices(fit@model, pre = TRUE))
     result <- simulate(fit)
     for (pre in c(TRUE, FALSE)) {
         expect_equal(calcPrices(result, pre), calcPrices(result@model, pre))

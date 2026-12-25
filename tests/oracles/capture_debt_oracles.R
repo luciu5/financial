@@ -57,8 +57,8 @@ run_case <- function(debt, density, shareOutParm = NULL, label) {
     }
   )
 
-  sharesPre  <- MergerDebt::calcShares(fit, preMerger = TRUE)
-  sharesPost <- MergerDebt::calcShares(fit, preMerger = FALSE)
+  sharesPre  <- MergerDebt::calcShares(fit, pre = TRUE)
+  sharesPost <- MergerDebt::calcShares(fit, pre = FALSE)
   summ_market <- tryCatch(
     as.data.frame(summary(fit, market = TRUE)),
     error = function(e) { cat("  summary(market=TRUE) ERROR:", conditionMessage(e), "\n"); NULL }
@@ -208,7 +208,7 @@ profitsCond <- M * marginLevel * sCond
 names(profitsCond) <- cf_ownerPre
 
 s0Focal_manual <- 1 - cf_debt / profitsCond
-s0Focal_internal <- MergerDebt::calcShares(cf_fit, preMerger = TRUE, outSideOnly = TRUE)
+s0Focal_internal <- MergerDebt::calcShares(cf_fit, pre = TRUE, outSideOnly = TRUE)
 
 single_market_closedform <- list(
   inputs = list(

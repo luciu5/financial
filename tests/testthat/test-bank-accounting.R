@@ -1,6 +1,11 @@
 test_that("both simulations use the observed balance sheet and each instrument's profit derivative", {
   fit <- bank_fit(.make_bank_test_params(),.make_bank_test_data())
-  sol <- simulate(fit,pair=c("A","B"),min_volume=0)@model@result
+  market <- simulate(fit,pair=c("A","B"),min_volume=0)@model
+  sol <- market@result
+  expect_equal(antitrust::calcPrices(market, pre = TRUE), sol$pre$rates)
+  expect_equal(antitrust::calcPrices(market, pre = FALSE), sol$full$rates)
+  expect_equal(antitrust::calcPrices(market, pre = FALSE, dynamicLiquidity = FALSE),
+               sol$comp$rates)
   expect_lt(max(abs(sol$pre$gradient)),1e-9)
   for (stage in c("comp","full")) {
     expect_lt(sol[[stage]]$error,1e-7)

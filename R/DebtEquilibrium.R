@@ -11,7 +11,7 @@
 #' @param object A `LogitDebt` model or the `DebtFit` returned by [debt_fit()]
 #'   or [antitrust::simulate()]. Both contain the pre- and post-merger states.
 #'   Demand calibration with `calcSlopes()` takes a `LogitDebt` model.
-#' @param preMerger when `TRUE`, computes equilibrium prices/shares/margins
+#' @param pre when `TRUE`, computes equilibrium prices/shares/margins
 #'   under the pre-merger regime. When `FALSE`, calculates the post-merger
 #'   equivalent. Default is `TRUE`.
 #' @param revenue when `TRUE`, computes revenue shares. When `FALSE`,
@@ -415,7 +415,7 @@ setMethod(
 
             thisobj@shareOutParm <- outParm
 
-            marginsCand <- calcMargins(thisobj, preMerger = TRUE, level = TRUE)
+            marginsCand <- calcMargins(thisobj, pre = TRUE, level = TRUE)
 
             sOutMean <- sapply(ownerPreMat, s0Focal, sOut = outParm[1] / sum(outParm))
             sOutMean[sOutMean < 0] <- 0
@@ -503,14 +503,14 @@ setMethod(
 setMethod(
     f = "calcShares",
     signature = "LogitDebt",
-    definition = function(object, preMerger = TRUE, revenue = FALSE, insideOnly = FALSE, outSideOnly = FALSE) {
-        .debt_shares(object, preMerger, revenue, insideOnly, outSideOnly)
+    definition = function(object, pre = TRUE, revenue = FALSE, insideOnly = FALSE, outSideOnly = FALSE) {
+        .debt_shares(object, pre, revenue, insideOnly, outSideOnly)
     }
 )
 
-.debt_shares <- function(object, preMerger, revenue = FALSE, insideOnly = FALSE,
+.debt_shares <- function(object, pre, revenue = FALSE, insideOnly = FALSE,
                          outSideOnly = FALSE, risk = FALSE) {
-    if (preMerger) {
+    if (pre) {
         debt <- object@debtPre
         prices <- object@pricePre
         owner <- factor(object@ownerPre, levels = unique(object@ownerPre))
@@ -589,12 +589,12 @@ setMethod(
 setMethod(
     f = "calcPrices",
     signature = "LogitDebt",
-    definition = function(object, preMerger = TRUE, isMax = FALSE, ...) {
+    definition = function(object, pre = TRUE, isMax = FALSE, ...) {
         # Solve partial fits in price units relative to the baseline minimum.
         unit <- if (anyNA(object@margins)) min(object@prices) else 1
         priceStart <- object@priceStart / unit
 
-        if (preMerger) {
+        if (pre) {
             owner <- object@ownerPre
             mc <- object@mcPre
         } else {
@@ -607,13 +607,13 @@ setMethod(
         ## Define system of FOC as a function of prices
         FOC <- function(priceCand) {
             priceCand <- priceCand * unit
-            if (preMerger) {
+            if (pre) {
                 thisObj@pricePre <- priceCand
             } else {
                 thisObj@pricePost <- priceCand
             }
 
-            thisMargin <- calcMargins(thisObj, preMerger = preMerger, level = TRUE)
+            thisMargin <- calcMargins(thisObj, pre = pre, level = TRUE)
 
             thisFOC <- priceCand - mc - thisMargin
 
@@ -661,7 +661,7 @@ setMethod(
             hess <- hess$D[, 1:hess$p]
             hess <- hess * (owner > 0) # 0 terms not under the control of a common owner
 
-            state <- ifelse(preMerger, "Pre-merger", "Post-merger")
+            state <- ifelse(pre, "Pre-merger", "Post-merger")
 
             if (any(eigen(hess)$values > 0)) {
                 warning("Hessian of first-order conditions is not positive definite. ", state, " price vector may not maximize profits. Consider rerunning 'calcPrices' using different starting values")
@@ -680,13 +680,13 @@ setMethod(
 setMethod(
     f = "calcMC",
     signature = "LogitDebt",
-    definition = function(object, preMerger = TRUE) {
-        if (preMerger && anyNA(object@margins)) {
+    definition = function(object, pre = TRUE) {
+        if (pre && anyNA(object@margins)) {
             partial_fit <- if (length(unique(object@marketID)) == 2L) .debt_partial_two_market else .debt_partial_one_market
             fitted <- partial_fit(object, -1 / object@slopes$alpha)
             return(stats::setNames(fitted@mcPre, object@labels))
         }
-        if (preMerger) {
+        if (pre) {
             object@pricePre <- object@prices
 
             startMC <- object@prices * (1 - object@margins)
@@ -694,7 +694,7 @@ setMethod(
 
             minD <- function(c) {
                 object@mcPre <- c
-                thisMargin <- tryCatch(calcMargins(object, preMerger = TRUE, level = TRUE),
+                thisMargin <- tryCatch(calcMargins(object, pre = TRUE, level = TRUE),
                     financial_zero_survival = function(e) NULL)
                 # A trial cost outside solvent support is an infeasible
                 # optimizer candidate. The accepted result is re-evaluated
@@ -725,7 +725,7 @@ setMethod(
             }
         }
 
-        if (!preMerger) {
+        if (!pre) {
             mc <- object@mcPre
             mc <- mc * (1 + object@mcDelta)
         }
@@ -741,11 +741,11 @@ setMethod(
 setMethod(
     f = "calcMargins",
     signature = "LogitDebt",
-    definition = function(object, preMerger = TRUE, level = FALSE) {
+    definition = function(object, pre = TRUE, level = FALSE) {
         nMarkets <- length(unique(object@marketID))
         alpha <- object@slopes$alpha
 
-        if (preMerger) {
+        if (pre) {
             prices <- object@pricePre
             owner <- object@ownerPre
         } else {
@@ -753,7 +753,7 @@ setMethod(
             owner <- object@ownerPost
         }
 
-        shares <- calcShares(object, preMerger = preMerger, revenue = FALSE)
+        shares <- calcShares(object, pre = pre, revenue = FALSE)
 
         if (nMarkets > 1) {
             shares <- matrix(shares, nMarkets)
@@ -783,26 +783,26 @@ setMethod(
 
 #' @rdname LogitDebt-methods
 #' @export
-setMethod("calcPrices", "DebtFit", function(object, preMerger = TRUE, isMax = FALSE, ...) {
-    calcPrices(object@model, preMerger = preMerger, isMax = isMax, ...)
+setMethod("calcPrices", "DebtFit", function(object, pre = TRUE, isMax = FALSE, ...) {
+    calcPrices(object@model, pre = pre, isMax = isMax, ...)
 })
 
 #' @rdname LogitDebt-methods
 #' @export
-setMethod("calcShares", "DebtFit", function(object, preMerger = TRUE, revenue = FALSE,
+setMethod("calcShares", "DebtFit", function(object, pre = TRUE, revenue = FALSE,
                                             insideOnly = FALSE, outSideOnly = FALSE) {
-    calcShares(object@model, preMerger = preMerger, revenue = revenue,
+    calcShares(object@model, pre = pre, revenue = revenue,
                insideOnly = insideOnly, outSideOnly = outSideOnly)
 })
 
 #' @rdname LogitDebt-methods
 #' @export
-setMethod("calcMC", "DebtFit", function(object, preMerger = TRUE) {
-    calcMC(object@model, preMerger = preMerger)
+setMethod("calcMC", "DebtFit", function(object, pre = TRUE) {
+    calcMC(object@model, pre = pre)
 })
 
 #' @rdname LogitDebt-methods
 #' @export
-setMethod("calcMargins", "DebtFit", function(object, preMerger = TRUE, level = FALSE) {
-    calcMargins(object@model, preMerger = preMerger, level = level)
+setMethod("calcMargins", "DebtFit", function(object, pre = TRUE, level = FALSE) {
+    calcMargins(object@model, pre = pre, level = level)
 })
